@@ -501,7 +501,9 @@ test('Space on the page stages the file its header names', async () => {
   await press(t, (i) => i.typeText(' '))
 
   await until(t, () =>
-    execFileSync('git', ['status', '--porcelain'], { cwd: dir })
+    execFileSync('git', ['--no-optional-locks', 'status', '--porcelain'], {
+      cwd: dir,
+    })
       .toString()
       .startsWith('M  a.ts')
   )
@@ -523,7 +525,9 @@ test('scrolling down into the next file moves the selection, and Space acts on i
   await press(t, (i) => i.typeText(' '))
 
   const staged = () =>
-    execFileSync('git', ['status', '--porcelain'], { cwd: dir }).toString()
+    execFileSync('git', ['--no-optional-locks', 'status', '--porcelain'], {
+      cwd: dir,
+    }).toString()
   await until(t, () => staged().includes('M  b.ts'))
   expect(staged()).toContain(' M a.ts')
 })
@@ -546,7 +550,9 @@ test('the wheel hands the selection to the file it scrolled to', async () => {
   await press(t, (i) => i.typeText(' '))
 
   const staged = () =>
-    execFileSync('git', ['status', '--porcelain'], { cwd: dir }).toString()
+    execFileSync('git', ['--no-optional-locks', 'status', '--porcelain'], {
+      cwd: dir,
+    }).toString()
   await until(t, () => staged().includes('M  b.ts'))
   expect(staged()).toContain(' M a.ts')
 })
@@ -566,7 +572,9 @@ test('the stage button on a header stages that file, not the row under the point
   const at = t.captureCharFrame().split('\n')[row]!.lastIndexOf('+')
   await t.mockMouse.click(at, row)
   await until(t, () =>
-    execFileSync('git', ['status', '--porcelain'], { cwd: dir })
+    execFileSync('git', ['--no-optional-locks', 'status', '--porcelain'], {
+      cwd: dir,
+    })
       .toString()
       .includes('M  b.ts')
   )

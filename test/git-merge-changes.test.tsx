@@ -36,7 +36,9 @@ function conflicted() {
 
 const frame = (t: Harness) => t.captureCharFrame()
 const porcelain = (dir: string) =>
-  execFileSync('git', ['status', '--porcelain'], { cwd: dir }).toString()
+  execFileSync('git', ['--no-optional-locks', 'status', '--porcelain'], {
+    cwd: dir,
+  }).toString()
 
 test('a conflicted path sits alone under Merge Changes', async () => {
   const dir = conflicted()

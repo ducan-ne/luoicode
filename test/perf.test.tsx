@@ -5,21 +5,20 @@ import { setTheme, THEMES } from '../src/themes'
 import { fixture, launch, press, pressTimes } from './helpers'
 import { parseHighlights, WHOLE } from './syntax'
 
-const BIG = `settings:\n  autoInstallPeers: true\n  excludeLinksFromLockfile: false\n${Array.from(
-  { length: 1500 },
-  (_, i) =>
-    `  /package-${i}@1.0.${i}:\n    resolution: {integrity: sha512-${'abcdef0123456789'.repeat(2)}${i}}\n    engines: {node: '>=18'}\n    dev: false`
-).join('\n')}\n`
+const entry = (i: number) =>
+  `  "/package-${i}@1.0.${i}": {\n    "resolution": { "integrity": "sha512-${'abcdef0123456789'.repeat(2)}${i}" },\n    "engines": { "node": ">=18" },\n    "dev": false\n  }`
+
+const BIG = `{\n  "settings": { "autoInstallPeers": true },\n${Array.from({ length: 1500 }, (_, i) => entry(i)).join(',\n')}\n}\n`
 
 const rgb = (hex: string) =>
   [0, 2, 4]
     .map((i) => Number.parseInt(hex.replace('#', '').slice(i, i + 2), 16))
     .join(',')
 
-const SMALL = `settings:\n  /package-0@1.0.0:\n    engines: {node: '>=18'}\n    dev: false\n`
+const SMALL = `{\n  "settings": { "autoInstallPeers": true },\n${entry(0)}\n}\n`
 
 async function timeOpen(body: string) {
-  const t = await launch(fixture({ 'lock.yaml': body }))
+  const t = await launch(fixture({ 'lock.json': body }))
   const started = performance.now()
   await press(t, (i) => i.pressArrow('down'))
   await press(t, (i) => i.pressEnter())
@@ -38,7 +37,7 @@ test('opening a large file costs about what opening a small one costs', async ()
   }
   const median = ratios.toSorted((a, b) => a - b)[1]!
 
-  expect(frame).toContain('settings:')
+  expect(frame).toContain('"settings"')
   expect(`${median.toFixed(1)}x the small file, under 5x: ${median < 5}`).toBe(
     `${median.toFixed(1)}x the small file, under 5x: true`
   )
@@ -49,7 +48,7 @@ test('scrolling deep into a large file keeps highlights', async () => {
   setTheme('dark')
   invalidateSyntaxStyle()
 
-  const t = await launch(fixture({ 'lock.yaml': BIG }))
+  const t = await launch(fixture({ 'lock.json': BIG }))
   await press(t, (i) => i.pressArrow('down'))
   await press(t, (i) => i.pressEnter())
   await pressTimes(t, 300, (i) => i.pressArrow('down'))

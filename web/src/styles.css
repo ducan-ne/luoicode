@@ -366,18 +366,6 @@ h1.comment {
   color: var(--fg);
 }
 
-.ext-tag {
-  color: var(--warn);
-  border: 1px solid var(--ghost);
-  border-radius: 4px;
-  padding: 0 0.5ch;
-  font-size: 0.85em;
-}
-
-.ext-tag.built {
-  color: var(--green);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .caret {
     animation: none;

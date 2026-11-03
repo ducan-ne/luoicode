@@ -8,11 +8,9 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 
-import { ALT } from '../src/ui/keys'
 import {
   fixture,
   launch,
-  loadMarketExtensions,
   openFile,
   press,
   pressEscape,
@@ -23,41 +21,6 @@ import {
   untilFrame,
   untilGone,
 } from './helpers'
-
-const FAKELANG_EXTENSION = {
-  description: 'a language whose server is never installed',
-  id: 'fakelang',
-  languageServers: [
-    {
-      command: ['druk-no-such-fakelang-server', '--stdio'],
-      filetypes: ['fakelang'],
-      id: 'fakelang',
-      install: { kind: 'npm', packages: ['druk-no-such-fakelang-server'] },
-    },
-  ],
-  languages: [
-    {
-      extensions: ['.fakelang'],
-      id: 'fakelang',
-      patterns: [{ flags: 'g', group: 'keyword', re: '\\bhello\\b' }],
-    },
-  ],
-  name: 'Fakelang',
-  version: '1.0.0',
-}
-const fakelangDir = join(
-  process.env.XDG_CONFIG_HOME!,
-  '.druk',
-  'extensions',
-  'fakelang'
-)
-mkdirSync(fakelangDir, { recursive: true })
-writeFileSync(
-  join(fakelangDir, 'extension.json'),
-  JSON.stringify(FAKELANG_EXTENSION)
-)
-
-loadMarketExtensions()
 
 const FAKE = join(import.meta.dir, 'fixtures', 'fake-lsp.ts')
 const MARKER = join(import.meta.dir, 'fixtures', 'marker-lsp.ts')
@@ -146,7 +109,7 @@ test('the inline note is what broke, and the card under the line says the rest',
     .find((line) => line.includes('nagconst'))
   expect(row).toContain('this is a very wordy diagnostic…')
   expect(row).not.toContain('real servers append')
-  expect(row).not.toContain(`Ctrl+${ALT}+I`)
+  expect(row).not.toContain(`Ctrl+Shift+I`)
   await runCommand(t, 'Show problem at cursor')
   await untilFrame(t, 'No problem on this line', LSP_WAIT)
 
@@ -288,7 +251,7 @@ test('a message longer than the cards used to hold is on screen whole', async ()
 test('the settings page shows the LSP rows and the master toggle flips', async () => {
   const dir = fixture({ 'a.ts': 'const a = 1\n' })
   // Tall: the page windows its rows and the server rows are last.
-  const t = await launch(dir, {}, { height: 53 })
+  const t = await launch(dir, {}, { height: 59 })
 
   await runCommand(t, 'Settings')
   await untilFrame(t, 'LSP diagnostics')
@@ -297,26 +260,26 @@ test('the settings page shows the LSP rows and the master toggle flips', async (
 }, 15_000)
 
 test('a missing server with an npm package offers to install it', async () => {
-  if (!Bun.which('node')) {
+  if (!Bun.which('node') || Bun.which('vscode-json-language-server')) {
     return
   }
-  const dir = fixture({ 'a.fakelang': 'hello\n' })
+  const dir = fixture({ 'a.json': '{}\n' })
   // Wide enough for the decline line: the status bar truncates at the width.
   const t = await launch(
     dir,
     { lsp: true, lspAutoInstall: true },
     { width: 130 },
-    { openFile: join(dir, 'a.fakelang') }
+    { openFile: join(dir, 'a.json') }
   )
 
   await untilFrame(t, 'Language server missing', LSP_WAIT)
   expect(t.captureCharFrame()).toContain(
-    'druk-no-such-fakelang-server is not installed'
+    'vscode-json-language-server is not installed'
   )
   expect(t.captureCharFrame()).toContain('npm')
 
   await pressEscape(t)
-  await untilFrame(t, 'npm i -g druk-no-such-fakelang-server')
+  await untilFrame(t, 'npm i -g vscode-langservers-extracted')
 }, 30_000)
 
 test('a missing server druk cannot install just says so', async () => {
@@ -596,8 +559,7 @@ test('a file is served by every server for its language, and their marks merge',
     {
       lsp: true,
       lspServers: {
-        eslint: [process.execPath, CONFIG],
-        oxlint: [],
+        oxlint: [process.execPath, CONFIG],
         typescript: [process.execPath, FAKE],
       },
     },

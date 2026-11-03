@@ -24,10 +24,7 @@ import {
   EXTENSIONS_DIR,
   projectExtensionsDir,
 } from '../src/extensions'
-import { iconFor, isIconThemeName } from '../src/icons'
-import { languageFor } from '../src/languages'
-import { filetypeForPath } from '../src/languages/highlight'
-import { resolveServer } from '../src/lsp/servers'
+import { iconFor, isIconThemeName, viewIcon } from '../src/icons'
 import { isThemeName, themeFor, themeNames } from '../src/themes'
 import {
   fixture,
@@ -38,6 +35,7 @@ import {
   runCommand,
   settle,
   until,
+  untilFrame,
 } from './helpers'
 
 const themeColors = (color: string) =>
@@ -68,30 +66,6 @@ const MANIFEST = {
   version: '2.1.0',
 }
 
-const LANGUAGE = {
-  id: 'nim',
-  languageServers: [
-    {
-      command: ['nimlangserver'],
-      filetypes: ['nim'],
-      id: 'nim',
-      install: { command: 'nimble install nimlangserver', kind: 'manual' },
-    },
-  ],
-  languages: [
-    {
-      extensions: ['.nim'],
-      id: 'nim',
-      lineComment: '#',
-      patterns: [
-        { flags: 'g', group: 'keyword', re: '\\b(?:proc|let|var)\\b' },
-      ],
-    },
-  ],
-  name: 'Nim',
-  version: '1.0.0',
-}
-
 function install(manifest: unknown, id = 'pack') {
   const dir = join(EXTENSIONS_DIR, id)
   mkdirSync(dir, { recursive: true })
@@ -111,9 +85,7 @@ test('an appearance manifest contributes a theme and an icon theme', () => {
 
   expect(problems).toEqual([])
   expect(
-    extensions
-      .filter((p) => !p.builtin)
-      .map((extension) => `${extension.name} ${extension.version}`)
+    extensions.map((extension) => `${extension.name} ${extension.version}`)
   ).toEqual(['Test Pack 2.1.0'])
 
   expect(isThemeName('neon')).toBe(true)
@@ -132,25 +104,6 @@ test('an appearance manifest contributes a theme and an icon theme', () => {
   expect(iconFor('blocks', { isDir: true, name: 'src' })?.glyph).toBe('□')
 })
 
-test('a language manifest contributes the language and its server', () => {
-  install(LANGUAGE, 'nim')
-  const { problems } = loadExtensions(fixture({}))
-  expect(problems).toEqual([])
-
-  const language = languageFor('nim')
-  expect(language?.lineComment).toBe('#')
-  expect(language?.patterns?.[0]?.re.flags).toContain('g')
-  expect(language?.patterns?.[0]?.re.test('proc f')).toBe(true)
-  expect(filetypeForPath('/tmp/a.nim')).toBe('nim')
-
-  const server = resolveServer('nim', {})
-  expect(server?.command).toEqual(['nimlangserver'])
-  expect(server?.install).toEqual({
-    command: 'nimble install nimlangserver',
-    kind: 'manual',
-  })
-})
-
 test('what an extension is comes from what it contributes, never from a field', () => {
   const appearance = parseManifest(
     { ...MANIFEST, categories: ['lsp'] },
@@ -158,40 +111,24 @@ test('what an extension is comes from what it contributes, never from a field', 
   )
   expect(appearance.extension?.categories).toEqual(['theme', 'icons'])
 
-  const language = parseManifest(LANGUAGE, '/l.json')
-  expect(language.extension?.categories).toEqual(['language', 'lsp'])
-
-  const { extensions: loaded } = loadExtensions(fixture({}))
-  const markdown = loaded.find((extension) => extension.id === 'markdown')
-  expect(markdown?.categories).toEqual(['language'])
+  expect(
+    parseManifest({ ...MANIFEST, themes: [] }, '/i.json').extension?.categories
+  ).toEqual(['icons'])
 })
 
-test('a manifest that is both a theme pack and a language is refused', () => {
+test('a manifest of languages and servers contributes nothing druk can use', () => {
   const { extension, problems } = parseManifest(
-    { ...MANIFEST, ...LANGUAGE, id: 'both' },
-    '/p.json'
+    {
+      id: 'nim',
+      languageServers: [
+        { command: ['nimlangserver'], filetypes: ['nim'], id: 'nim' },
+      ],
+      languages: [{ extensions: ['.nim'], id: 'nim' }],
+    },
+    '/l.json'
   )
-  expect(extension).toBeNull()
-  expect(problems[0]?.reason).toContain('one or the other')
-})
-
-test('a built-in wins over an extension on disk of the same id', () => {
-  install({
-    id: 'typescript',
-    languageServers: [
-      { command: ['deno', 'lsp'], filetypes: ['typescript'], id: 'typescript' },
-    ],
-    version: '9.0.0',
-  })
-  const { extensions: found, problems } = loadExtensions(fixture({}))
-  expect(problems[0]?.reason).toContain('ships with druk')
-  expect(resolveServer('typescript', {})?.command).toEqual([
-    'typescript-language-server',
-    '--stdio',
-  ])
-  const shipped = found.filter((extension) => extension.id === 'typescript')
-  expect(shipped).toHaveLength(1)
-  expect(shipped[0]?.builtin).toBe(true)
+  expect(extension?.categories).toEqual([])
+  expect(problems[0]?.reason).toContain('contributes nothing druk can use')
 })
 
 test('a project carries its own extensions', () => {
@@ -202,29 +139,15 @@ test('a project carries its own extensions', () => {
     JSON.stringify(MANIFEST)
   )
 
-  expect(
-    loadExtensions(dir).extensions.filter((extension) => !extension.builtin)
-  ).toHaveLength(1)
+  expect(loadExtensions(dir).extensions).toHaveLength(1)
   expect(isThemeName('neon')).toBe(true)
 })
 
 test('a disabled extension is listed but registers nothing', () => {
   install(MANIFEST)
-  install(LANGUAGE, 'nim')
-  const { extensions: found } = loadExtensions(fixture({}), ['pack', 'nim'])
-  expect(
-    found.filter((p) => !p.builtin).every((extension) => extension.disabled)
-  ).toBe(true)
+  const { extensions: found } = loadExtensions(fixture({}), ['pack'])
+  expect(found.map((extension) => extension.disabled)).toEqual([true])
   expect(isThemeName('neon')).toBe(false)
-  expect(resolveServer('nim', {})).toBeNull()
-  expect(languageFor('nim')).toBeUndefined()
-})
-
-test('a disabled built-in takes its language with it', () => {
-  loadExtensions(fixture({}), ['typescript'])
-  expect(languageFor('typescript')).toBeUndefined()
-  loadExtensions(fixture({}))
-  expect(languageFor('typescript')).toBeDefined()
 })
 
 test('reloading drops what an uninstalled extension contributed', () => {
@@ -338,20 +261,17 @@ test('a bad contribution is reported and costs the extension only that entry', (
         { file: '#', id: 'ok' },
       ],
       id: 'half',
-      languageServers: [{ filetypes: ['nim'], id: 'nocmd' }],
       themes: [{ id: 'broken', syntax: {}, ui: { bg: 'red' } }],
     },
     '/extensions/half/extension.json'
   )
 
   expect(extension?.themes).toEqual([])
-  expect(extension?.servers).toEqual([])
   expect(extension?.icons.map((icons) => icons.id)).toEqual(['wide', 'ok'])
   expect(extension?.icons[0]?.file.glyph).not.toBe('👍')
   expect(problems.map((problem) => problem.reason)).toEqual([
     // The first ui key the theme is missing, in the order `THEMES.dark.ui` lists them.
     'theme "broken" needs a #rrggbb accent',
-    'server "nocmd" needs a command, e.g. ["nimlangserver"]',
   ])
 })
 
@@ -361,7 +281,7 @@ test('a manifest that is not JSON is a reported problem, not a crash', () => {
   writeFileSync(join(dir, 'extension.json'), '{ not json')
 
   const { extensions: found, problems } = loadExtensions(fixture({}))
-  expect(found.filter((extension) => !extension.builtin)).toEqual([])
+  expect(found).toEqual([])
   expect(problems).toHaveLength(1)
 })
 
@@ -409,6 +329,7 @@ test('icons take the arrow column in the tree', async () => {
   expect(frame).toContain('◆ a.ts')
   expect(frame).toContain('¶ notes.md')
   expect(frame).not.toContain('   a.ts')
+  expect(frame.split('\n')[0]).toContain(' Files   Git ')
 })
 
 test('an extension icon theme is a value of the setting', async () => {
@@ -447,6 +368,28 @@ test('the material set draws the tree it is installed for', async () => {
     .filter(Boolean)
     .map((line) => [...line].length)
   expect(new Set(widths).size).toBe(1)
+})
+
+test('an icon set with view glyphs draws them on the sidebar strip', async () => {
+  install(
+    JSON.parse(
+      readFileSync(join(MARKET_DIR, 'nerd-icons', 'extension.json'), 'utf-8')
+    ),
+    'nerd-icons'
+  )
+  const dir = fixture({ 'a.ts': 'const a = 1\n' })
+  loadExtensions(dir)
+  expect(viewIcon('nerd', 'git')?.glyph).toBe('\uEA68')
+
+  const t = await launch(dir, { iconTheme: 'nerd', sidebarWidth: 50 })
+  const strip = t.captureCharFrame().split('\n')[0]!
+  expect(strip).toContain('\uEAF0 Files   \uEA68 Git   ⋯')
+
+  await runCommand(t, 'Extensions panel')
+  await settle(t)
+  expect(t.captureCharFrame().split('\n')[0]).toContain(
+    '\uEA68 Git   \uEAE6 Ext   ⋯'
+  )
 })
 
 test('an extension theme is in the palette and the settings page', async () => {
@@ -497,35 +440,24 @@ test('Backspace asks before it deletes an extension, and deleting is what it doe
   await until(t, () => !existsSync(folder))
 })
 
-test('a built-in has no folder to delete, so Backspace says so instead', async () => {
+test("the panel is behind the strip's ⋯, beside files and git", async () => {
   const dir = fixture({ 'a.ts': 'const a = 1\n' })
   const t = await launch(dir, {}, { height: 40 })
 
-  await runCommand(t, 'Extensions panel')
-  await settle(t)
-  await press(t, (input) => input.typeText('/'))
-  await press(t, (input) => input.typeText('TypeScript'))
-  await pressEscape(t)
-  await press(t, (input) => input.pressBackspace())
-  const frame = t.captureCharFrame()
-  expect(frame).not.toContain('Uninstall extension')
-  expect(frame).toContain('ships with druk')
-})
+  const strip = t.captureCharFrame().split('\n')[0]!
+  expect(strip).toContain('Files')
+  expect(strip).toContain('Git')
+  expect(strip).not.toContain('Ext')
 
-test("the panel is the sidebar's third view, beside files and git", async () => {
-  const dir = fixture({ 'a.ts': 'const a = 1\n' })
-  const t = await launch(dir, {}, { height: 40 })
-
-  const tabs = t.captureCharFrame()
-  expect(tabs).toContain('Files')
-  expect(tabs).toContain('Git')
-  expect(tabs).toContain('Ext')
-
-  await runCommand(t, 'Extensions panel')
-  await settle(t)
+  await t.mockMouse.click(strip.indexOf('⋯'), 0)
+  await untilFrame(t, 'Extensions')
+  const menu = t.captureCharFrame().split('\n')
+  const y = menu.findIndex((row) => row.includes('Extensions'))
+  await t.mockMouse.click(menu[y]!.indexOf('Extensions'), y)
+  await untilFrame(t, 'INSTALLED')
   const panel = t.captureCharFrame()
-  expect(panel).toContain('EXTENSIONS')
-  expect(panel).toContain('INSTALLED')
+  expect(panel).toContain('installed')
+  expect(panel.split('\n')[0]).toContain('Ext')
 })
 
 test('every icon glyph druk ships is one cell wide', () => {

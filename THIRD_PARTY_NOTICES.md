@@ -3,14 +3,12 @@
 The compiled binary bakes in code from the projects below. Each is redistributed
 under its own licence, reproduced or linked here.
 
-## tree-sitter grammars
+## @pierre/highlights
 
-The syntax-highlighting grammars are the WebAssembly builds published as
-`tree-sitter-wasms` 0.1.13 (Unlicense). Each grammar carries the licence of its
-own upstream repository — most are MIT, some Apache 2.0.
+The syntax highlighter is `@pierre/highlights` 0.3.0 (Apache 2.0), lexers compiled to
+WebAssembly.
 
-- <https://github.com/Gregoor/tree-sitter-wasms>
-- Tree-sitter: <https://github.com/tree-sitter/tree-sitter> (MIT)
+- <https://diffs.com/highlights>
 
 ## OpenTUI
 

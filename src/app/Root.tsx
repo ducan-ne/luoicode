@@ -1,15 +1,18 @@
 import { basename } from 'node:path'
 
 import { useRenderer } from '@opentui/solid'
-import { createSignal, Show } from 'solid-js'
+import { createSignal, onCleanup, Show } from 'solid-js'
 
+import type { LaunchMode } from '../core/cli'
 import {
   loadProjectConfig,
   readDisabledExtensions,
   resolveConfig,
 } from '../core/config'
 import type { Config } from '../core/config'
+import { collectGarbageWhenIdle } from '../core/idleGc'
 import { loadExtensions } from '../extensions'
+import { setStyleOwner } from '../languages/highlight'
 import { setTheme } from '../themes'
 import { App } from './App'
 
@@ -33,7 +36,7 @@ export function Root(props: {
   openFile?: string | null
   openLine?: number | null
   openCol?: number | null
-  diffs?: boolean
+  mode?: LaunchMode
   initialConfig: Config
   initialProject?: Partial<Config>
   checkUpdates?: boolean
@@ -42,6 +45,14 @@ export function Root(props: {
   const renderer = useRenderer()
   renderer.setMaxListeners(LISTENER_CAP)
   renderer.keyInput.setMaxListeners(LISTENER_CAP)
+  setStyleOwner(renderer.nativeScene)
+  let frames = 0
+  const countFrame = () => {
+    frames += 1
+  }
+  renderer.on('frame', countFrame)
+  onCleanup(collectGarbageWhenIdle(() => frames))
+  onCleanup(() => renderer.off('frame', countFrame))
 
   const [opened, setOpened] = createSignal<Opened>({
     config: props.initialConfig,
@@ -79,7 +90,7 @@ export function Root(props: {
           openFile={at.openFile}
           openLine={at.openLine}
           openCol={at.openCol}
-          diffs={at.first && props.diffs}
+          mode={at.first ? props.mode : undefined}
           initialConfig={at.config}
           initialProject={at.project}
           checkUpdates={at.first && props.checkUpdates}

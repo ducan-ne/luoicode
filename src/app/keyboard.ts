@@ -4,7 +4,7 @@ import type { KeyEvent } from '@opentui/core'
 
 import { parentRow, rowArea, rowRel } from '../core/changeTree'
 import { secondary } from '../core/keybindings'
-import { useKeys } from '../ui/useKeys'
+import { optionChordOf, useKeys } from '../ui/useKeys'
 import type { CommandActions } from './commands'
 import type { AppContext } from './context'
 import { matchKeymap } from './keymap'
@@ -51,6 +51,8 @@ export function installKeyboard(ctx: AppContext, actions: CommandActions) {
       prompts.setPrompt({ dir: tree.targetDir(), kind: 'newFile' }),
     'file.newDir': () =>
       prompts.setPrompt({ dir: tree.targetDir(), kind: 'newFolder' }),
+    'file.newScratch': actions.newScratch,
+    'file.revealInFileManager': actions.revealInFileManager,
     'file.saveAll': workspace.saveAll,
     'file.saveWithoutFormatting': workspace.saveWithoutFormatting,
     'find.file': () => overlays.setSearch({ scope: 'file' }),
@@ -97,7 +99,9 @@ export function installKeyboard(ctx: AppContext, actions: CommandActions) {
     'problems.restart': actions.restartLsp,
     quit: prompts.quit,
     'review.note': actions.reviewNote,
-    save: workspace.saveActive,
+    'rex.openToSide': actions.openToSide,
+    'rex.terminal': actions.openTerminalBeside,
+    save: actions.save,
     settings: actions.openSettings,
     'tabs.close': () => {
       const view = workspace.activeView()
@@ -113,6 +117,7 @@ export function installKeyboard(ctx: AppContext, actions: CommandActions) {
     'tabs.switch': () => overlays.setPicker('tabs'),
     'tree.closeBelow': actions.treeCloseBelow,
     'tree.openBelow': actions.treeOpenBelow,
+    'tree.reveal': actions.treeReveal,
     'view.collapse': actions.collapseSidebar,
     'view.extensions': () => panes.toggleView('extensions'),
     'view.focus': actions.toggleFocus,
@@ -148,7 +153,10 @@ export function installKeyboard(ctx: AppContext, actions: CommandActions) {
       run()
     }
 
-    const bound = matchKeymap(settings.keymap(), key)
+    const option = optionChordOf(key)
+    const bound =
+      matchKeymap(settings.keymap(), key) ??
+      (option ? matchKeymap(settings.keymap(), option) : null)
 
     if (bound === 'peek') {
       return claim(togglePeek)
@@ -157,7 +165,7 @@ export function installKeyboard(ctx: AppContext, actions: CommandActions) {
       overlays.setPeek(false)
     }
 
-    // Ahead of the keymap, or Ctrl+Opt+C would quit.
+    // Ahead of the keymap, or Ctrl+Shift+C (copy path) would quit.
     if (key.ctrl && k === 'c' && !secondary(key) && !editorOwnsCopy()) {
       return claim(prompts.quit)
     }

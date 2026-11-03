@@ -2,19 +2,19 @@
 
 druk is a Solid app rendered to the terminal by [OpenTUI](https://github.com/anomalyco/opentui).
 OpenTUI supplies the hard parts — layout, the editable text buffer (undo/redo, selection,
-grapheme handling), mouse hit-testing and the tree-sitter worker. This repo is the wiring
+grapheme handling) and mouse hit-testing; `@pierre/highlights` supplies the syntax
+lexers. This repo is the wiring
 around it.
 
 ```
 src/
   index.tsx          entry: argument handling, then a *dynamic* import of main.tsx
   main.tsx           divert runtime warnings to the log → load config → apply theme → render <Root/>
-  assets.d.ts        types for `with { type: 'file' }` imports (wasm, .scm)
+  assets.d.ts        types for `with { type: 'file' }` imports
 build.ts             compiles a standalone binary per platform (Bun.build + Solid plugin)
 extensions/             the market: one folder per extension, served raw from main  ← extensions
   index.json         generated catalog (`bun run extensions`) — what druk fetches
-  <id>/extension.json   a language (grammar, patterns, server) or an appearance
-                     (themes, icon themes) — one kind per extension, as data
+  <id>/extension.json   themes and icon themes, as data
 bin/druk.js          npm launcher: runs the binary, fetching it first if it is missing
 bin/binary.mjs       finds or downloads the platform binary from the GitHub release
 bin/postinstall.mjs  fetches it at install time, so the first run does not have to
@@ -35,6 +35,14 @@ scripts/
     workspace.ts     buffers + tabs: open/close/save, disk sync, session persistence
     workspaces.ts    which folders the switcher offers, and the checks before one
                      replaces the open workspace (Root.tsx does the replacing)
+    rex.ts           the Rex session druk runs in: attach, and focus leaving its block
+    rexPanes.tsx     Open file to the side: the Rex split, and a second renderer
+                     per pane, sharing the main one's native Context, with <App/> on it
+    shared.ts        SharedProject, what every side pane's <App/> draws from, and the
+                     status/prompt routing to the view last used
+    projectBuffers.ts the buffer store all views share: who wrote what, which views
+                     hold which tabs
+    rendererOptions.ts the renderer options the main view and every side pane share
     navigation.ts    the visit history the back / forward arrows walk: one stop per
                      tab landed on, kept at the cursor position it was left at
     tree.ts          file-tree state: expansion, selection, marked ranges
@@ -68,6 +76,10 @@ scripts/
                      <project>/.druk/settings.json overriding it key by key
     format.ts        format on save: extension -> user command ({} or an appended path)
     fs.ts            file listing, read/write, binary guard, directory watcher
+    idleGc.ts        one full collection once the frames and the CPU have gone quiet
+    largeFile.ts     the sizes past which a file opens plain, and read-only
+    scratch.ts       untitled tabs: real files in the state folder
+    svg.ts           SVG → PNG bytes through resvg's wasm
     search.ts        in-file/project search, fuzzy matching, replace
     image.ts         which extensions the viewer opens (the drawing is the core's)
     mermaid/         mermaid fences drawn into terminal cells: parse.ts reads the
@@ -98,11 +110,9 @@ scripts/
     warnings.ts      the runtime's warnings to the log rather than over the frame (#100)
     assets.ts        pins OpenTUI's asset lookup; stages the native library (side-effect import)
   languages/
-    index.ts         language registry — filled by extensions, read through functions
-    grammars.ts      wasm + query file imports, the form the binary can embed —
-                     what a manifest's `"grammar": {"vendored": …}` names
-    queries/*.scm    highlight queries for grammars we vendor
-    highlight.ts     tree-sitter client → non-overlapping highlight segments
+    index.ts         the nine languages druk serves: extensions, label, lexer
+    highlight.ts     pierre's tokens → druk's groups → non-overlapping segments, and the
+                     tree-sitter-shaped client OpenTUI's `<markdown>`/`<code>` ask
   lsp/
     protocol.ts      the slice of LSP druk speaks, hand-written (a dozen shapes)
     transport.ts     JSON-RPC stdio framing (Content-Length frames over Buffers)
@@ -115,6 +125,16 @@ scripts/
                      the same picker rows
     servers.ts       filetype → server command, all of it registered by extensions
     status.ts        the shapes the LSP status page renders (state, log, docs)
+  rex/
+    websocket.ts     a WebSocket client over a Unix socket (Bun's own dials TCP)
+    client.ts        Rex's control API: hello/welcome, requests by id, events,
+                     and `rexEnv`, the REX_* variables a Rex pane is started with
+    paneWire.ts      the frames a side pane's socket carries (hello, input,
+                     resize, output, exit)
+    paneClient.ts    `druk pane <socket> <id>`: the process a Rex split runs,
+                     relaying its raw tty to the druk that owns the view
+    paneServer.ts    that druk's end: a socket per side pane as an input stream,
+                     an output stream and a size
   extensions/
     index.ts         discovery: manifests → registered contributions  ← extensions
     builtin.ts       the manifests compiled into the binary (static JSON imports)
@@ -140,7 +160,7 @@ scripts/
     typing.ts        auto-closing pairs and indentation on Enter
   ui/                presentational components, no app state
     EditorPane, FileTree, GitPanel, ComparePanel, CompareFilter,
-    SidebarTabs, Tabs, PanelHeader, StatusBar, CommandPalette, FilePicker,
+    SidebarTabs, Tabs, PanelHeader, StatusBar, StatusToast, CommandPalette, FilePicker,
     SearchPanel, DiffPage, DiffHeading, DiffBody, ImageView, PreviewPane, ReviewPanel, SettingsView,
     SettingEditor,
     SettingPicker, ExtensionsPanel, LspStatusView, UpdateBanner,
@@ -168,82 +188,28 @@ nature, and threading twenty props would say less.
 
 ### Add a language
 
-A language is an extension: `extensions/<language>/extension.json`, with the server that
-serves it in the same manifest, then `bun run extensions`. Nothing in `src/` lists
-languages any more — the registry starts empty and `loadExtensions` fills it.
+A language is a row in `LANGUAGES` ([`src/languages/index.ts`](src/languages/index.ts)):
 
-```json
-{ "id": "python", "grammar": { "vendored": "python" }, "lineComment": "#" }
+```ts
+{ extensions: ['.rs'], id: 'rust', label: 'rs', lexer: 'rust', lineComment: '//' }
 ```
 
-The grammar comes from one of three places:
+`lexer` is the name of a `@pierre/highlights` lexer (`isSupportedLanguage` says which
+exist). `filenames` claims whole names (`bun.lock`, `tsconfig.json`) and wins over an
+extension. The status bar shows `label`.
 
-- `{"vendored": "<key>"}` — one of the wasm/query pairs in
-  [`src/languages/grammars.ts`](src/languages/grammars.ts), embedded in the binary.
-  Adding a *new* vendored grammar is the one part that is still a source change:
-  a query at `src/languages/queries/<id>.scm` and two static
-  `with { type: 'file' }` imports, which is what `bun build --compile` can see.
-  A path built at runtime resolves to nothing inside the shipped binary.
-- `{"bundled": true}` — a grammar OpenTUI carries itself (javascript, typescript,
-  markdown, zig): no wasm, no query.
-- `{"wasm": "grammar.wasm", "query": "highlights.scm"}` — files in the extension's own
-  folder, which the market fetches on install. This is how a language druk vendors
-  no grammar for arrives, and the only case that puts a wasm in an extension.
-
-A dialect close enough to an existing language reuses its grammar: `typescriptreact`
-and `tsrx` both name `{"vendored": "tsx"}`.
-
-With no usable grammar, `patterns` is the whole answer — `{group, re, flags}` with
-the regex as a string, painted in order, later entries winning the characters they
-overlap. yaml, sql, svelte, hcl, ini, dotenv, diff and liquid are all patterns.
-
-A pattern may name a style the *editor* registers rather than one the theme does —
-`diff` paints its rows in `DIFF_GROUPS` (`src/languages/highlight.ts`), built from
-`gitAdded`/`gitDeleted`/`accent`. A `diff.plus` capture would have to be added to
-every theme extension before a patch coloured anywhere; the two colours a diff is
-read in are already in all of them.
-
-OpenTUI resolves most extensions, so a filetype it has never heard of claims its own
-with `extensions`, `filenames` or `filenamePattern` — `.tf`, `bun.lock`,
-`.env.local`. `filetypeForPath` asks the registry before OpenTUI for exactly this
-reason: without the claim the patterns never run and the file renders plain.
-
-The status bar shows the `id`, which is fine for almost all of them. Add a `label` only
-where OpenTUI's filetype name is not what a person would call the file — `typescriptreact`
-shows as `tsx`, `javascriptreact` as `jsx`.
-
-Highlight queries are easy to get wrong in a way that fails *silently*: a query naming a
-node the grammar does not have simply matches nothing, and one invalid pattern stops the
-parser from loading at all. Compile a query against its grammar before trusting it, and
-assert in `test/languages.test.ts` that a sample really produces highlights.
-
-Order inside a query is load-bearing where two patterns capture the same node. Equal
-specificity is broken by paint order, and paint order for one node is query order, so a
-catch-all like tsx's `(identifier) @variable` has to come *first* and every refinement of
-it — the call, the declaration, the namespace import — after. Put it last and every name
-in the file is a plain variable again.
-
-When no grammar works — tree-sitter-yaml, for one, needs an external scanner OpenTUI's
-worker cannot link — declare `patterns` instead: a list of `{ group, re }` painted in
-order, later entries winning the characters they overlap. Good enough for line-oriented
-config formats, and it needs no wasm.
-
-`patterns` beside a grammar means something else: an overlay for a dialect the grammar
-cannot parse. `.tsrx` is tsx plus Octane's `@if`/`@for`/`@{` directives, which land in
-tree-sitter `ERROR` regions — a query cannot reach inside one, so the tokens are regex-
-matched instead. `outsideProse` then drops any match a comment or string capture already
-covers, and *only* those: elsewhere the overlay has to win, because the grammar
-mis-attributes these tokens rather than missing them (tsx reads `@catch` as a call and
-captures `catch` as `function`). Ordering is load-bearing in the other direction too —
-patterns without a grammar must never reach tree-sitter, which is what keeps a yaml file
-from hanging the query engine.
+Pierre names its tokens itself (`keyword.declaration`, `tag.jsx`, `title`, …).
+`PIERRE_GROUP` in [`src/languages/highlight.ts`](src/languages/highlight.ts) maps the ones a
+theme spells otherwise (markdown's `title` is `markup.heading`) or that should paint as
+plain text (`none`); the rest walk to their root scope through `styleIdForGroup`. A server
+for the language is a row in `SERVERS` ([`src/lsp/servers.ts`](src/lsp/servers.ts)).
 
 ### Add a theme
 
 Copy an existing theme file and **use a published palette verbatim** — cite the source in
 the file header, as the shipped themes do. Change the colors, and register it in `THEMES` in
 [`src/themes/index.ts`](src/themes/index.ts). It appears in the command palette
-automatically. `ui` covers the chrome; `syntax` maps tree-sitter capture groups to
+automatically. `ui` covers the chrome; `syntax` maps highlight groups to
 styles, and sub-scopes fall back to their parent (`type.builtin` → `type`).
 
 Where a published palette maps onto a capture group, follow the scheme's own highlighting
@@ -274,22 +240,20 @@ A `languageServers` entry in a market manifest: `id`, the `command` to spawn, th
 Two things about it are worth knowing before writing one.
 
 **A filetype may have several servers, and all of them run.** `resolveServers`
-([`lsp/servers.ts`](src/lsp/servers.ts)) returns every match in extension load
-order; `clientsFor` ([`app/lsp.ts`](src/app/lsp.ts)) spawns and syncs each, and
+([`lsp/servers.ts`](src/lsp/servers.ts)) returns every match in `SERVERS` order; `clientsFor` ([`app/lsp.ts`](src/app/lsp.ts)) spawns and syncs each, and
 diagnostics are kept per sender and merged, so one publish never wipes another's
 marks. A linter and a language server serving the same files is the case this
-exists for — `extensions/eslint` beside `extensions/typescript`, as eslint and
-tsserver sit beside each other in VS Code. Feature requests are different: a
+exists for — oxlint beside typescript-language-server, as a linter and tsserver
+sit beside each other in VS Code. Feature requests are different: a
 completion or a definition goes to each ready server in turn and the first real
-answer wins, because load order cannot say which of them answers what.
+answer wins, because list order cannot say which of them answers what.
 
 **`settings` is the server's own configuration, passed through unvalidated.** It
 is given both ways the protocol offers — answered to every `workspace/configuration`
 item and pushed once as `didChangeConfiguration` after the handshake — because
 servers differ in which they read. druk declares `workspace.configuration` for
 this reason alone; without it a server never asks, and one whose entire behaviour
-is configured does nothing at all. eslint is that server: it lints nothing until
-it has been told `validate: "on"`. `workspace/diagnostic/refresh` is the other
+is configured does nothing at all. `workspace/diagnostic/refresh` is the other
 half — a pull server that watches a config file says its answers went stale that
 way, and druk re-pulls every document it holds.
 
@@ -350,15 +314,6 @@ Five things hold it together:
   problem, because a market manifest is validated before it is merged
   (`test/extensions-repo.test.ts`) and anything wrong with one arriving over the wire
   means the registry served something other than what was reviewed.
-- **Some of it ships inside the binary.** [`src/extensions/builtin.ts`](src/extensions/builtin.ts)
-  imports a handful of the same manifests as JSON, so a first run highlights the
-  languages most projects open with no network at all. A built-in is listed and
-  disableable like any other extension, but it is part of the binary and updates
-  with druk itself: the market never offers it an update, and a disk copy of the
-  same id is skipped and reported rather than loaded — a stale copy would otherwise
-  pin the extension through every druk update. The static imports are
-  load-bearing: a computed path resolves to nothing in the compiled binary, so the
-  preinstalled set is spelled out rather than globbed.
 - **The catalog is cached and best-effort.** `$XDG_CACHE_HOME/druk/market.json`,
   read synchronously at startup so the palette has a market before any request, and
   refreshed after thirty minutes — the market is a folder on `main`, so an extension
@@ -498,14 +453,12 @@ is just a diff against the empty tree.
   the window never leaves where the file opened and anything past `OVERSCAN` renders
   unstyled.
 - **Highlighting is two stages, and the split is what keeps typing responsive.**
-  `computeHighlights` parses (in the tree-sitter worker, off this thread) and returns a
-  `Highlighted`; `segmentsIn` turns a *line range* of it into segments. Segmenting walks
-  every character it is given, so doing the whole document cost more than the parse did —
-  measured at 5 000 lines: 179ms parse, 152ms segmentation, and only the second number
-  blocks. `EditorPane` caches the parse and segments each window once.
-  `computeHighlights` also keeps the last eight parses keyed on the exact text (plus
-  filetype and tab size), so switching back to a tab never repeats the worker
-  round-trip — the cache is why first colour on a revisited tab is instant.
+  `computeHighlights` tokenizes the whole text (pierre, synchronously — ~2ms for a
+  100 KB file) and returns a `Highlighted`; `segmentsIn` turns a *line range* of it into
+  segments. Segmenting walks every character it is given, so doing the whole document
+  costs more than the tokenizing does. `EditorPane` caches the parse and segments each
+  window once. `computeHighlights` also keeps the last eight parses keyed on the exact
+  text (plus filetype and tab size), so switching back to a tab never tokenizes again.
 - **Everything per-document belongs on `Highlighted`, not in `segmentsIn`.** The line
   offsets, the specificity sort and the per-line capture buckets are computed once, at
   parse time, and this is not a micro-optimisation: any per-call pass over the whole
@@ -814,8 +767,7 @@ is just a diff against the empty tree.
   Bun's scope hoisting runs `@opentui/core`'s top-level code *before* the entry's own
   statements, source import order notwithstanding, and the env var would be set after
   OpenTUI had already looked. `main.tsx` releases the root right after the imports:
-  it holds only the library, and any later lookup under it (tree-sitter's wasm, on
-  the first highlight) would throw and silently kill highlighting.
+  it holds only the library, and any later asset lookup under it would throw.
 
   A library that resolves an asset beside itself at runtime cannot be staged this way
   at all: inside Bun's compiled filesystem there is no sibling to find, so it has to be

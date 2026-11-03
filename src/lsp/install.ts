@@ -1,11 +1,8 @@
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs'
 import os from 'node:os'
@@ -179,12 +176,7 @@ export function installedCommand(
       return [local, ...args]
     }
   }
-  const downloaded = join(
-    root,
-    'bin',
-    process.platform === 'win32' ? `${executable}.exe` : executable
-  )
-  return existsSync(downloaded) ? [downloaded, ...args] : null
+  return null
 }
 
 export async function removeServer(
@@ -192,19 +184,6 @@ export async function removeServer(
   executable: string,
   root = SERVER_ROOT
 ): Promise<string | null> {
-  if (install.kind === 'download') {
-    const target = join(
-      root,
-      'bin',
-      process.platform === 'win32' ? `${executable}.exe` : executable
-    )
-    try {
-      rmSync(target, { force: true })
-      return null
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error)
-    }
-  }
   if (install.kind !== 'npm') {
     return 'druk did not install it'
   }
@@ -249,36 +228,4 @@ export async function installServer(
   }
   rememberManager(root, manager)
   return null
-}
-
-export async function downloadServer(
-  url: string,
-  name: string,
-  root = SERVER_ROOT
-): Promise<string | null> {
-  const target = join(
-    root,
-    'bin',
-    process.platform === 'win32' ? `${name}.exe` : name
-  )
-  // A transfer that dies mid-stream must not leave a truncated file where `installedCommand` looks.
-  const partial = `${target}.part`
-  try {
-    mkdirSync(join(root, 'bin'), { recursive: true })
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(INSTALL_TIMEOUT_MS),
-    })
-    if (!response.ok) {
-      return `HTTP ${response.status}`
-    }
-    await Bun.write(partial, response)
-    if (process.platform !== 'win32') {
-      chmodSync(partial, 0o755)
-    }
-    renameSync(partial, target)
-    return null
-  } catch (error) {
-    rmSync(partial, { force: true })
-    return error instanceof Error ? error.message : String(error)
-  }
 }

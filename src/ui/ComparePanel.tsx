@@ -7,6 +7,7 @@ import type {
   ComparisonFile,
 } from '../core/git'
 import { ui } from '../themes'
+import { rowHeight } from './density'
 import { diffMark, diffStatusColor } from './diffRows'
 import { useHover } from './hover'
 import { createScrollList, rowBg } from './list'
@@ -39,7 +40,7 @@ export function ComparePanel(props: ComparePanelProps) {
     Math.max(0, Math.min(props.cursor, rows().length - 1))
   )
 
-  const list = createScrollList(() => rows().length)
+  const list = createScrollList(() => rows().length, undefined, rowHeight)
   createEffect(on(cursor, (row) => list.reveal(row)))
 
   const room = () => Math.max(8, props.width - 2)
@@ -122,7 +123,7 @@ export function ComparePanel(props: ComparePanelProps) {
             }
             return (
               <box
-                height={1}
+                height={rowHeight()}
                 flexDirection="row"
                 backgroundColor={bg()}
                 onMouseDown={() => props.onActivate(index())}

@@ -34,6 +34,7 @@ export interface Conflict {
 export type Prompt =
   | { kind: 'gotoLine' }
   | { kind: 'newFile'; dir: string }
+  | { kind: 'saveAs'; scratch: string }
   | { kind: 'newFolder'; dir: string }
   | { kind: 'rename'; target: string }
   | { kind: 'delete'; targets: string[] }
@@ -108,7 +109,6 @@ export type Prompt =
       name: string
       summary: string
       why: string
-      runs: string[]
     }
   // A choice id is `theme:<id>` or `icons:<id>`; `more` counts what the modal had no rows for.
   | {
@@ -121,7 +121,6 @@ export type Prompt =
       kind: 'uninstallExtension'
       id: string
       name: string
-      servers: { id: string; name: string }[]
     }
   | { kind: 'workspacePick'; entries: WorkspaceEntry[] }
   | { kind: 'newWorktree'; repo: string }

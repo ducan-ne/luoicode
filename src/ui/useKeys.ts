@@ -1,7 +1,14 @@
 import type { KeyEvent } from '@opentui/core'
 import { useKeyboard } from '@opentui/solid'
 
+import type { ChordKey } from '../core/keybindings'
 import { capsChar, latinKey } from '../core/keylayout'
+
+// The Option chord a composed character came from, for a keymap that binds it over the symbol.
+const composedFrom = new WeakMap<KeyEvent, ChordKey>()
+
+export const optionChordOf = (key: KeyEvent): ChordKey | undefined =>
+  composedFrom.get(key)
 
 export function useKeys(handler: (key: KeyEvent, latin: string) => void) {
   useKeyboard((key: KeyEvent) => {
@@ -14,6 +21,15 @@ export function useKeys(handler: (key: KeyEvent, latin: string) => void) {
       !/\p{Cc}/u.test(text)
     // `meta` is Alt *or* Meta, so meta without option is a real Meta chord.
     if (hasText && !key.ctrl && (!key.meta || key.option)) {
+      if (key.option && !composedFrom.has(key)) {
+        composedFrom.set(key, {
+          ctrl: false,
+          meta: true,
+          name: latinKey(key),
+          option: true,
+          shift: key.shift,
+        })
+      }
       key.meta = false
       key.option = false
       // Space commits a composition and an IME commit could spell `return`: no name for multi-codepoint text.

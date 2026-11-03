@@ -4,8 +4,8 @@ Every place druk does for itself something OpenTUI either does differently or do
 not do at all, with the native alternative that exists and the feature that is
 lost by taking it.
 
-Checked against **@opentui/core 0.5.11** (`node_modules/@opentui/core/*.d.ts` and
-the shipped implementation), druk **1.31.2**, commit `c2c1966`. Re-verify against
+Checked against **@opentui/core 0.8.0** (`node_modules/@opentui/core/*.d.ts` and
+the shipped implementation), druk **1.40.1**, commit `ce65de3`. Re-verify against
 the package on an OpenTUI bump: several entries below exist only because a setter,
 an event or a style attribute is missing, and any of those may land upstream.
 
@@ -26,9 +26,9 @@ inclusive only under `cell`, so `selectInclusive` (`src/editor/vim.ts`) sets it 
 one of vim's own selections and the editor's mouse-down puts `boundary` back.
 
 ### A1. Editor scroll past the end, and the scroll margin
-- **Custom**: `ownScrolling` (`src/ui/EditorPane.tsx:190`), ~50 lines rewriting the
-  textarea's protected `handleScroll` and `onResize`, plus one
-  `EditorView.setScrollMargin(0)`.
+- **Custom**: `ownScrolling` (`src/ui/EditorPane.tsx`), rewriting the textarea's
+  protected `handleScroll`, plus one `EditorView.setScrollMargin(0)`. The past-end
+  offset is put back after a resize by the function it returns, called from A16.
 - **Native**: `EditorView.setViewport` clamps to the last screenful; `handleScroll`
   stops with the last line at the bottom. There is no `scrollBeyondLastLine` option,
   and the renderable's `scrollMargin` is a constructor option with no setter — only
@@ -72,13 +72,6 @@ next keystroke — needs an upstream way to detach the two. Re-check on a bump.
   count lines, so on a wrapped file the thumb and the marks would point at different
   places — the one thing `scrollMetrics` exists to reconcile. Past-end scrolling
   (A1) has no representation in the native bar either.
-
-### A4. Minimum scrollbar thumb size in the sidebar
-- **Custom**: `enlargeThumb` (`src/ui/list.ts:23`), patching `slider.getVirtualThumbSize`.
-- **Native**: none — `SliderOptions` has no minimum-size option; the floor is one
-  virtual cell, half a row.
-- **Degrades**: on a few hundred entries the thumb becomes a half-block: not visible
-  at a glance and not worth aiming at with the mouse.
 
 ### A5. Sidebar list windowing
 - **Custom**: `createScrollList` with `OVERSCAN = 40` (`src/ui/list.ts`), building only
@@ -141,8 +134,9 @@ next keystroke — needs an upstream way to detach the two. Re-check on a bump.
   and a long message pushes its buttons off the bottom.
 
 ### A10. Strikethrough for deprecated symbols
-- **Custom**: `struckThroughId` (`src/languages/highlight.ts:160`) — a direct
-  `resolveRenderLib().syntaxStyleRegister(...)` FFI call with `TextAttributes.STRIKETHROUGH`.
+- **Custom**: `struckThroughId` (`src/languages/highlight.ts`) — a direct
+  `renderLib.contextSyntaxStyleRegister(...)` FFI call on the style's owner, with
+  `TextAttributes.STRIKETHROUGH`.
 - **Native**: `SyntaxStyle.registerStyle` takes `fg`, `bg`, `bold`, `italic`,
   `underline`, `dim` — strikethrough is not expressible.
 - **Degrades**: an LSP-tagged deprecated symbol would have to reuse `dim` or `italic`,
@@ -161,14 +155,15 @@ next keystroke — needs an upstream way to detach the two. Re-check on a bump.
 
 ### A12. Highlight columns on tab-indented and non-ASCII lines
 - **Custom**: `inCells` (`src/editor/columns.ts`) — the mapping only; the widths are the
-  core's own (`resolveRenderLib().encodeUnicode`, one per grapheme cluster) and the
+  core's own (`createContextUnicode` / `getContextUnicode`, one per grapheme cluster) and the
   cluster boundaries are `Intl.Segmenter`'s.
 - **Native**: `addHighlightByCharRange` takes character columns.
 - **Degrades**: it stores the character column verbatim and drifts the same way, so a
   tab-indented file's colours slide one cell left per tab and a CJK or emoji line slides
   one per wide character. Native is a rename, not a fix. `encodeUnicode` reports a width
   per cluster but not the characters each one spans, which is the gap `Intl.Segmenter`
-  fills; a count the two disagree on falls back to one cell per cluster.
+  fills; a count the two disagree on falls back to one cell per cluster. 0.8 put the call
+on a native context, so `columns.ts` holds one small context of its own for it.
 
 ### A13. Deleting lines
 - **Custom**: `removeLines` and friends (`src/editor/lines.ts`, 64 lines).
@@ -194,9 +189,14 @@ next keystroke — needs an upstream way to detach the two. Re-check on a bump.
   native handler's own.
 
 ### A16. Layout-driven resize work
-- **Custom**: `afterResize` (`src/ui/EditorPane.tsx:228`), patching protected `onResize`.
+- **Custom**: `paneResized` (`src/ui/EditorPane.tsx`) — the host box's `onSizeChange`,
+  then one `queueMicrotask` before the work.
 - **Native**: `useTerminalDimensions()` reports the *terminal* size;
-  `LayoutEvents.RESIZED` is emitted by the root renderable only.
+  `LayoutEvents.RESIZED` is emitted by the root renderable only, and `on('resized')` on
+  any other renderable throws. Since 0.8 lifecycle hooks are copied from the class
+  prototype, so the per-instance `onResize` patch druk used before is never called.
+  `onSizeChange` fires before the textarea's own layout is read in the same pass, which
+  is what the microtask waits out.
 - **Degrades**: a pane resizes without the terminal doing so — the sidebar toggling,
   the problems track column appearing, the sidebar being dragged. Those are exactly the
   cases that leave the gutter's cached paint mapping rows to the wrong lines.
@@ -234,6 +234,29 @@ next keystroke — needs an upstream way to detach the two. Re-check on a bump.
   them highlights and repaint padding rows. Every diff page's `]`/`[`, `z`, `/` and `w`
   stand on this.
 
+### A20. Files past the 1 MiB read-back
+- **Custom**: read-only mode (`isReadOnlyText` in `src/core/largeFile.ts`, `readOnly` on
+  `EditorPane`) — the file's own text stays the document, editing keys and paste are
+  refused, and an edit that slips through is reverted.
+- **Native**: `EditBuffer.getText()` / `plainText` / `getTextRange()`.
+- **Degrades**: all three read at most 1 MiB, a constant in the core. Read back, a larger
+  file looks edited the moment it opens and a save writes its first megabyte and drops the
+  rest. The change event also lands *after* `setText` returns, so the revert checks that
+  the buffer differs (`holdsContent`) rather than trusting a flag, or it answers its own
+  event forever.
+
+### A21. Syntax highlighting
+- **Custom**: `computeHighlights` tokenizes with `@pierre/highlights` on the main thread,
+  and `highlightClient()` (`src/languages/highlight.ts`) is a stand-in tree-sitter client
+  whose `highlightOnce` answers `<markdown>` and `<code>` from the same lexers, marking
+  markdown's `**`, backticks and link brackets as `conceal` itself.
+- **Native**: OpenTUI's tree-sitter worker (`getTreeSitterClient`), with grammars and
+  highlight queries registered per filetype.
+- **Degrades**: a 4 MB file takes over a second through the worker against ~60ms here,
+  and every grammar is a wasm and a query the binary has to carry. The renderables start
+  that worker on their own when handed no client, so every `<markdown>`/`<code>` must be
+  given this one.
+
 ## B. No native path at all — removal is deleting the feature
 
 | Custom | Feature lost |
@@ -245,6 +268,7 @@ next keystroke — needs an upstream way to detach the two. Re-check on a bump.
 | `src/ui/completionLayout.ts` (200) | the completion popup's size, placement and detail panel |
 | `src/core/fs.ts` encoding (`decodeText`) | CRLF and BOM files open clean — the Zig core drops the `\r` and the decoder eats the BOM, so without it every such file opens dirty and a save rewrites every line |
 | `DiffBody` hatch (`paneData` in `src/ui/DiffBody.tsx`) | the padded side of a split diff reads as blank editor — a terminal has no fill patterns |
+| `ctrlClickThrough` (`src/ui/selection.ts`) | Ctrl+click to go to definition — the renderer's private `processSingleMouseEvent` spends a Ctrl+left-down on extending the current selection and never dispatches it, and a plain click always leaves an empty one; the wrapper clears only an *empty* selection, so Ctrl+click still extends a real one |
 | `wordRanges` / `movedLines` (`src/core/diffModel.ts`) | the word-level change tint and the moved-block tint — git's `--color-moved` and `--word-diff` are ANSI output, not data, and the page diffs its own texts |
 
 ## C. Already taken
@@ -262,6 +286,10 @@ element, 540 lines and two dependencies lighter, and sixel terminals are served 
 `DRUK_KITTY_IMAGES=1/0` survives as `protocol="kitty"|"blocks"`, and `blocked` — a modal
 over the image — is that same prop put to `blocks`, since kitty draws over the text rather
 than under it.
+
+The sidebar's thumb minimum (`enlargeThumb`, three rows however long the list) went with
+0.8: the scrollbar thumb is drawn by the native scene, proportional to the list, and has
+no minimum option. A tree of hundreds of files now has a one-row thumb.
 
 `followScroll` (`src/ui/list.ts`) was two copies of a patch on the scrollbox's protected
 `onMouseEvent`, the second in the changes page. `ScrollBoxRenderable.scrollTop` *is*

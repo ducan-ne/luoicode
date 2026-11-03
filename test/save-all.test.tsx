@@ -27,7 +27,7 @@ async function dirty(t: Harness, name: string) {
 
 test('saves every dirty tab and counts them', async () => {
   const dir = fixture(PROJECT)
-  const t = await launch(dir, { autoSaveOnBlur: false }, SIZE)
+  const t = await launch(dir, { autoSave: 'off' }, SIZE)
   await dirty(t, 'a.ts')
   await dirty(t, 'b.ts')
   await openFile(t, 'c.ts')
@@ -41,7 +41,7 @@ test('saves every dirty tab and counts them', async () => {
 
 test('with nothing unsaved it says so and writes nothing', async () => {
   const dir = fixture(PROJECT)
-  const t = await launch(dir, { autoSaveOnBlur: false }, SIZE)
+  const t = await launch(dir, { autoSave: 'off' }, SIZE)
   await openFile(t, 'a.ts')
 
   await runCommand(t, 'Save all')
@@ -51,7 +51,7 @@ test('with nothing unsaved it says so and writes nothing', async () => {
 
 test('a file changed on disk underneath is skipped with the warning', async () => {
   const dir = fixture(PROJECT)
-  const t = await launch(dir, { autoSaveOnBlur: false }, SIZE)
+  const t = await launch(dir, { autoSave: 'off' }, SIZE)
   await dirty(t, 'a.ts')
 
   writeFileSync(join(dir, 'a.ts'), 'someone else wrote this\n')
@@ -64,7 +64,7 @@ test('a file changed on disk underneath is skipped with the warning', async () =
 
 test('a write failure is named, the other files still land', async () => {
   const dir = fixture(PROJECT)
-  const t = await launch(dir, { autoSaveOnBlur: false }, SIZE)
+  const t = await launch(dir, { autoSave: 'off' }, SIZE)
   await dirty(t, 'a.ts')
   await dirty(t, 'b.ts')
 

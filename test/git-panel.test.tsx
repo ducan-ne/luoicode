@@ -42,10 +42,10 @@ test('Ctrl+Opt+G shows the changed files, Esc puts the tree back', async () => {
   const open = frame(t)
   expect(open).toContain('Changes')
   expect(open).toContain('a.ts')
-  expect(open).not.toContain('EXPLORER')
+  expect(open).not.toContain('DRUK-')
 
   await pressEscape(t)
-  expect(frame(t)).toContain('EXPLORER')
+  expect(frame(t)).toContain('DRUK-')
 })
 
 test('outside a repository the panel says so instead of listing nothing', async () => {
@@ -58,10 +58,9 @@ test('the cursor opens the diff for the file it lands on', async () => {
   const t = await launch(repo())
   await press(t, (i) => i.pressKeys([TOGGLE]))
   await press(t, (i) => i.pressArrow('down'))
-  await settle(t, 100)
+  await untilFrame(t, 'alpha changed')
 
   const shown = frame(t)
-  expect(shown).toContain('alpha changed')
   expect(shown).toContain('+1 −1')
   expect(shown).toContain('Space stage')
 })
@@ -91,15 +90,13 @@ test('c commits the change from the panel, p reports on push', async () => {
   await press(t, (i) => i.pressEnter())
   expect(frame(t)).toContain('commit all')
   await press(t, (i) => i.pressEnter())
-  await settle(t, 200)
-
-  expect(frame(t)).toContain('no changes')
+  await untilFrame(t, 'no changes')
   const log = Bun.spawnSync(['git', 'log', '-1', '--format=%s'], { cwd: dir })
   expect(log.stdout.toString().trim()).toBe('panel commit')
 
   await press(t, (i) => i.typeText('p'))
   await settle(t, 300)
-  expect(frame(t)).not.toContain('EXPLORER')
+  expect(frame(t)).not.toContain('DRUK-')
 })
 
 test('the peek strip advertises the panel keys, not the tree ones', async () => {
@@ -122,7 +119,7 @@ test('the palette opens the panel too', async () => {
 
 test('Shift+Tab walks the strip: Files → Git → Review → Ext → Files', async () => {
   const t = await launch(repo())
-  expect(frame(t)).toContain('EXPLORER')
+  expect(frame(t)).toContain('DRUK-')
 
   await press(t, (i) => i.pressTab({ shift: true }))
   const open = frame(t)
@@ -136,7 +133,7 @@ test('Shift+Tab walks the strip: Files → Git → Review → Ext → Files', as
   expect(frame(t)).toContain('INSTALLED')
 
   await press(t, (i) => i.pressTab({ shift: true }))
-  expect(frame(t)).toContain('EXPLORER')
+  expect(frame(t)).toContain('DRUK-')
 })
 
 test('r in the panel opens the review, which is a button of its own', async () => {

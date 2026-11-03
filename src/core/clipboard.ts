@@ -26,10 +26,19 @@ function detached(): boolean {
   return process.env[ENV] === 'off' || process.env[ENV] === '0'
 }
 
-export function copyToClipboard(text: string): boolean {
+// The subprocess reaches this machine, OSC 52 the terminal the user sits at (over SSH, another one).
+export function copyToClipboard(
+  text: string,
+  terminal?: { copyToClipboardOSC52: (text: string) => boolean }
+): boolean {
   if (detached()) {
     memory = text
     return true
+  }
+  try {
+    terminal?.copyToClipboardOSC52(text)
+  } catch {
+    // OpenTUI throws while the session is not yet (or no longer) writing to the terminal.
   }
   for (const [command, args] of COPY) {
     // Spawning a missing binary costs a failed fork; a PATH lookup does not.

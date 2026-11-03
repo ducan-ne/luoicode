@@ -3,7 +3,7 @@
   "displayName": "Druk",
   "version": "1.40.1",
   "private": true,
-  "description": "A terminal code editor — file tree, tabs, tree-sitter syntax highlighting and search; keyboard and mouse driven.",
+  "description": "A terminal code editor — file tree, tabs, syntax highlighting and search; keyboard and mouse driven.",
   "keywords": [
     "bun",
     "cli",
@@ -13,7 +13,6 @@
     "search",
     "syntax-highlighting",
     "terminal",
-    "tree-sitter",
     "tui"
   ],
   "homepage": "https://github.com/letstri/druk",
@@ -42,7 +41,7 @@
     "formula": "bun scripts/formula.ts",
     "packages": "bun scripts/packages.ts",
     "extensions": "bun scripts/extensions.ts",
-    "check-types": "tsc --noEmit",
+    "check-types": "bun check",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt",
@@ -52,10 +51,11 @@
     "test:watch": "bun test --watch"
   },
   "dependencies": {
-    "@opentui/core": "^0.5.11",
-    "@opentui/solid": "^0.5.11",
-    "solid-js": "^1.9.15",
-    "tree-sitter-wasms": "^0.1.13"
+    "@opentui/core": "^0.8.0",
+    "@opentui/solid": "^0.8.0",
+    "@pierre/highlights": "^0.3.0",
+    "@resvg/resvg-wasm": "^2.6.2",
+    "solid-js": "^1.9.16"
   },
   "devDependencies": {
     "@types/bun": "latest",

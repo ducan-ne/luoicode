@@ -32,7 +32,7 @@ describe('deleting a large folder', () => {
     expect(during).toContain('Deleting')
 
     await press(t, (input) => input.pressArrow('down'))
-    expect(t.captureCharFrame()).toContain('EXPLORER')
+    expect(t.captureCharFrame()).toContain('DRUK-')
   }, 30_000)
 
   test('finishes, reports it, and the folder is gone', async () => {

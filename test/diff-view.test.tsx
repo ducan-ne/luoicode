@@ -12,6 +12,7 @@ import {
   pressEscape,
   runCommand,
   settle,
+  toggleSidebar,
   until,
   untilFrame,
   untilGone,
@@ -163,7 +164,7 @@ test('the hatch fills the pane again when the diff is given more columns', async
     )
   const narrow = width(t.captureCharFrame())
 
-  await press(t, (i) => i.pressKey('b', { ctrl: true }))
+  await toggleSidebar(t)
   await until(t, () => width(t.captureCharFrame()) > narrow)
   const hatched = t
     .captureCharFrame()
@@ -215,7 +216,7 @@ test('with the sidebar hidden, Esc closes the diff — there is no panel to go b
 
   const t = await launch(dir, {}, { width: 130 })
   await openDiff(t)
-  await press(t, (i) => i.pressKey('b', { ctrl: true }))
+  await toggleSidebar(t)
   expect(t.captureCharFrame()).toContain('Esc close')
 
   await pressEscape(t)

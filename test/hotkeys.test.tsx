@@ -4,14 +4,15 @@ import { join } from 'node:path'
 
 import { helpRows } from '../src/ui/keys'
 import {
-  F1,
   ctrlOpt,
+  F1,
   fixture,
   launch,
   openFile,
   press,
   pressEscape,
   settle,
+  toggleSidebar,
 } from './helpers'
 import type { Harness } from './helpers'
 
@@ -63,7 +64,7 @@ test('every advertised hotkey does something', async () => {
 
   t = await tree()
   await press(t, (i) => i.pressKey('n', { ctrl: true }))
-  check('Ctrl+N new file', frame(t).includes('New file name'))
+  check('Ctrl+N untitled file', frame(t).includes('Untitled-'))
 
   // ESC prefix ahead of Ctrl+N (0x0e).
   t = await tree()
@@ -83,8 +84,8 @@ test('every advertised hotkey does something', async () => {
   )
 
   t = await tree()
-  await press(t, (i) => i.pressKey('b', { ctrl: true }))
-  check('Ctrl+B sidebar', !frame(t).includes('EXPLORER'))
+  await toggleSidebar(t)
+  check('Ctrl+Shift+B sidebar', !frame(t).includes('DRUK-'))
 
   t = await opened()
   await press(t, (i) => i.pressKey('w', { ctrl: true }))
@@ -123,7 +124,7 @@ test('every advertised hotkey does something', async () => {
   t = await opened()
   await pressEscape(t)
   await press(t, (i) => i.pressArrow('down'))
-  check('Esc editor → tree', frame(t).includes('EXPLORER'))
+  check('Esc editor → tree', frame(t).includes('DRUK-'))
 
   const dirCut = fixture(PROJECT)
   t = await launch(dirCut)

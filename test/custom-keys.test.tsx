@@ -27,13 +27,13 @@ test('a custom chord runs the command, and the key it replaced does not', async 
   const t = await launch(fixture(PROJECT), {
     keybindings: { 'view.sidebar': `Ctrl+${ALT}+B` },
   })
-  expect(frame(t)).toContain('EXPLORER')
+  expect(frame(t)).toContain('DRUK-')
 
   await press(t, (i) => i.pressKeys([ctrlOpt('b')]))
-  expect(frame(t)).not.toContain('EXPLORER')
+  expect(frame(t)).not.toContain('DRUK-')
 
   await press(t, (i) => i.pressKey('b', { ctrl: true }))
-  expect(frame(t)).not.toContain('EXPLORER')
+  expect(frame(t)).not.toContain('DRUK-')
 })
 
 test('a command with no default key can be given one', async () => {
@@ -82,7 +82,7 @@ test('the help table advertises the custom key, not the one it replaced', async 
     }
     throw new Error(`No row for ${text} in the help table`)
   }
-  expect(await rowFor('Show / hide sidebar')).toContain(`Ctrl+${ALT}+B`)
+  expect(await rowFor('Sidebar / reveal open file')).toContain(`Ctrl+${ALT}+B`)
   expect(await rowFor('Settings')).toContain('F6')
   expect(frame(t)).toContain('Custom keys')
 })
@@ -104,9 +104,7 @@ test('an lspServers key no extension registers is reported on startup', async ()
     { lspServers: { tyepscript: [] } },
     { width: 110 }
   )
-  expect(frame(t)).toContain(
-    'no installed extension brings a server "tyepscript"'
-  )
+  expect(frame(t)).toContain('druk has no server "tyepscript"')
 })
 
 test('a config value that is not a chord is reported and the default kept', async () => {
@@ -121,7 +119,7 @@ test('a config value that is not a chord is reported and the default kept', asyn
 test('the settings page rebinds a command and refuses a chord already spoken for', async () => {
   const t = await launch(fixture(PROJECT), {}, { height: 40 })
   await runCommand(t, 'Settings')
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 60; i += 1) {
     const row = frame(t)
       .split('\n')
       .find((line) => line.includes('Shortcuts'))

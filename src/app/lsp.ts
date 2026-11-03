@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createEffect, createSignal, onCleanup } from 'solid-js'
 import { createStore } from 'solid-js/store'
 
-import { extensions } from '../extensions'
+import { isLargeText } from '../core/largeFile'
 import { filetypeForPath } from '../languages/highlight'
 import { spawnLspClient } from '../lsp/client'
 import type { LspClient } from '../lsp/client'
@@ -16,7 +16,6 @@ import type { CallDirection, CallNode } from '../lsp/hierarchy'
 import { deprecationNote, hoverText } from '../lsp/hover'
 import {
   availablePackageManagers,
-  downloadServer,
   installServer,
   installedCommand,
   removeServer,
@@ -25,11 +24,7 @@ import {
 import type { PackageManager } from '../lsp/install'
 import { normalizeLocations } from '../lsp/locations'
 import type { LocationMethod, Target } from '../lsp/locations'
-import {
-  projectCommand,
-  VUE_TYPESCRIPT_PLUGIN,
-  vuePluginLocation,
-} from '../lsp/project'
+import { projectCommand } from '../lsp/project'
 import {
   isDeprecated,
   isUnnecessary,
@@ -49,7 +44,7 @@ import {
 } from '../lsp/servers'
 import type { FetchableInstall, ResolvedServer } from '../lsp/servers'
 import type { ServerLogLine, ServerView } from '../lsp/status'
-import type { PromptState } from './prompts'
+import type { PromptSlot } from './prompts'
 import type { Settings } from './settings'
 import type { Status } from './status'
 import type { Workspace } from './workspace'
@@ -63,47 +58,11 @@ const DEPENDENCY_QUIET_MS = 2000
 
 const MAX_SERVER_LOG = 300
 
-const VUE_TYPESCRIPT = 'vue-typescript'
-
-// How Vue's `tsserver/request` reaches a real project (`answerTsserverRequests` in lsp/client.ts).
-const TSSERVER_REQUEST = 'typescript.tsserverRequest'
-
-// Vue asks as the first `.vue` opens, while the tsserver beside it is still reading the project.
-const RELAY_WAIT_MS = 20_000
-
-// A linter claiming the filetype does not count — eslint claims `.vue` and `.svelte`.
-function languageServed(filetype: string | undefined): boolean {
-  if (!filetype) {
-    return false
-  }
-  return extensions().some(
-    (extension) =>
-      !extension.disabled &&
-      extension.categories.includes('language') &&
-      extension.servers.some((server) => server.filetypes.includes(filetype))
-  )
-}
-
-// Only servers holding the same documents may field a relayed request: a `.ts` tsserver has not.
-function siblingIds(from: string): Set<string> {
-  const filetypes = new Set(
-    serverSpecs().find((spec) => spec.id === from)?.filetypes
-  )
-  return new Set(
-    serverSpecs()
-      .filter(
-        (spec) =>
-          spec.id !== from && spec.filetypes.some((type) => filetypes.has(type))
-      )
-      .map((spec) => spec.id)
-  )
-}
-
 export function createLsp(deps: {
   rootDir: string
   settings: Settings
   status: Status
-  prompts: PromptState
+  prompts: PromptSlot
 }) {
   const { rootDir, settings, status, prompts } = deps
 
@@ -123,16 +82,6 @@ export function createLsp(deps: {
   // Bumped by `restart`: `wireLspEffects` forgets which documents are open and sends them all again.
   const [restarts, setRestarts] = createSignal(0)
   const offered = new Set<string>()
-
-  // A setter rather than a dependency: the market controller is built after this one.
-  let onNoServer:
-    | ((path: string, filetype: string | undefined) => void)
-    | null = null
-  const onMissingServer = (
-    handle: (path: string, filetype: string | undefined) => void
-  ) => {
-    onNoServer = handle
-  }
 
   const [servers, setServers] = createStore<Record<string, ServerView>>({})
 
@@ -258,12 +207,12 @@ export function createLsp(deps: {
       )
     }
     if (
-      (spec.kind === 'npm' || spec.kind === 'download') &&
+      spec.kind === 'npm' &&
       settings.config.lspAutoInstall &&
       !offered.has(resolved.id)
     ) {
-      const managers = spec.kind === 'npm' ? availablePackageManagers() : []
-      if (spec.kind === 'npm' && managers.length === 0) {
+      const managers = availablePackageManagers()
+      if (managers.length === 0) {
         return status.say(
           `LSP: ${name} not installed — ${installHint(spec)}`,
           'warn'
@@ -282,62 +231,11 @@ export function createLsp(deps: {
   }
 
   const initializationOptionsFor = (id: string): unknown => {
-    if (id === VUE_TYPESCRIPT) {
-      const location = vuePluginLocation(rootDir, SERVER_ROOT)
-      if (location) {
-        return {
-          plugins: [
-            { languages: ['vue'], location, name: VUE_TYPESCRIPT_PLUGIN },
-          ],
-        }
-      }
-      // Without the plugin its tsserver reads a `.vue` as no language at all and is silent.
-      status.say(
-        `LSP: ${VUE_TYPESCRIPT_PLUGIN} not installed — no TypeScript in .vue`,
-        'warn'
-      )
-      return undefined
-    }
     if (id !== 'typescript') {
       return undefined
     }
     const tsdk = settings.config.typescriptTsdk.trim()
     return tsdk ? { tsserver: { path: tsdk } } : undefined
-  }
-
-  // The wait is load-bearing: Vue asks first thing, and a sibling mid-handshake advertises no commands.
-  const relayTsserverRequest = async (
-    from: string,
-    command: string,
-    args: unknown
-  ) => {
-    const siblings = siblingIds(from)
-    const deadline = Date.now() + RELAY_WAIT_MS
-    for (;;) {
-      const others = [...clients.values()].filter(
-        (client): client is LspClient =>
-          client !== null && siblings.has(client.id)
-      )
-      const target = others.find((client) =>
-        client.supportsCommand(TSSERVER_REQUEST)
-      )
-      if (target) {
-        const reply = (await target.executeCommand(TSSERVER_REQUEST, [
-          command,
-          args,
-        ])) as {
-          body?: unknown
-        } | null
-        return reply?.body ?? null
-      }
-      if (!others.some((client) => !client.ready() && !client.dead())) {
-        return null
-      }
-      if (Date.now() >= deadline) {
-        return null
-      }
-      await sleep(50)
-    }
   }
 
   const spawnFor = (
@@ -402,8 +300,6 @@ export function createLsp(deps: {
         }
       },
       onRefreshDiagnostics: () => refreshPulls?.(resolved.id),
-      onTsserverRequest: (name, params) =>
-        relayTsserverRequest(resolved.id, name, params),
       rootDir,
       settings: resolved.settings,
     })
@@ -416,19 +312,7 @@ export function createLsp(deps: {
     if (!settings.config.lsp) {
       return []
     }
-    const filetype = filetypeForPath(path)
-    // A server turned off is an answer, not a gap: offering its extension re-asks what was declined.
-    const turnedOff =
-      filetype !== undefined &&
-      serverSpecs().some(
-        (spec) =>
-          spec.filetypes.includes(filetype) &&
-          settings.config.lspServers[spec.id]?.length === 0
-      )
-    if (!turnedOff && !languageServed(filetype)) {
-      onNoServer?.(path, filetype)
-    }
-    return resolveServers(filetype, settings.config.lspServers)
+    return resolveServers(filetypeForPath(path), settings.config.lspServers)
       .map((server) => spawnFor(server, path))
       .filter((client) => client !== null)
   }
@@ -442,15 +326,12 @@ export function createLsp(deps: {
     spec: FetchableInstall,
     manager?: PackageManager
   ) => {
-    const tool = spec.kind === 'download' ? 'download' : (manager ?? 'npm')
+    const tool = manager ?? 'npm'
     const release = status.claimBusy({
       label: `Installing ${name} with ${tool}`,
     })
     try {
-      const error =
-        spec.kind === 'download'
-          ? await downloadServer(spec.url, name)
-          : await installServer(spec.packages, SERVER_ROOT, manager)
+      const error = await installServer(spec.packages, SERVER_ROOT, manager)
       if (error) {
         return status.say(`Could not install ${name}: ${error}`, 'error')
       }
@@ -761,7 +642,6 @@ export function createLsp(deps: {
     locations,
     onDiagnosticsRefresh,
     onFlushNeeded,
-    onMissingServer,
     prepareCallHierarchy,
     problems,
     removable,
@@ -780,7 +660,8 @@ export type Lsp = ReturnType<typeof createLsp>
 export function wireLspEffects(deps: {
   lsp: Lsp
   settings: Settings
-  workspace: Workspace
+  // Every view's tabs: a file open in any pane is open to its server.
+  workspace: Pick<Workspace, 'buffers' | 'tabs'>
 }) {
   const { lsp, settings, workspace } = deps
 
@@ -879,6 +760,9 @@ export function wireLspEffects(deps: {
       }
 
       if (!known) {
+        if (isLargeText(text)) {
+          continue
+        }
         const clients = lsp.clientsFor(path)
         if (clients.length === 0) {
           continue

@@ -1,7 +1,8 @@
-import { basename } from 'node:path'
+import { mkdirSync, rmSync } from 'node:fs'
+import { basename, dirname } from 'node:path'
 
-import { createEffect, createMemo, createSignal, on } from 'solid-js'
-import { createStore, produce, unwrap } from 'solid-js/store'
+import { createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
+import { produce, unwrap } from 'solid-js/store'
 
 import { parseConflicts, resolveConflict as keepSide } from '../core/conflicts'
 import type { ConflictSide, MergeConflict } from '../core/conflicts'
@@ -17,14 +18,18 @@ import {
 import type { TextEncoding, TreeNode } from '../core/fs'
 import { isImagePath } from '../core/image'
 import { isMarkdownPath } from '../core/markdown'
+import { createScratch, isScratchPath } from '../core/scratch'
 import { replaceMatch, replaceProject } from '../core/search'
 import type { Match, SearchOptions } from '../core/search'
 import { loadSession, saveSession } from '../core/session'
+import { isSvgPath } from '../core/svg'
 import { plural } from '../core/text'
 import { trimTrailing } from '../editor/lines'
 import type { EditorBridge } from './editor'
 import type { Git } from './git'
 import type { Panes } from './panes'
+import { createProjectBuffers } from './projectBuffers'
+import type { ProjectBuffers } from './projectBuffers'
 import type { Settings } from './settings'
 import type { Status } from './status'
 import type { Tree } from './tree'
@@ -76,6 +81,16 @@ const loadBuffer = (path: string): FileBuffer => {
     saved: text,
   }
 }
+
+// A side pane opens on one file the shared store already holds, and remembers nothing.
+export const paneWorkspace = (path: string | null) => ({
+  activePath: path,
+  buffers: {} as Record<string, FileBuffer>,
+  expanded: [] as string[],
+  failed: null as string | null,
+  sidebar: false,
+  tabs: path ? [path] : [],
+})
 
 // Synchronous on purpose: the editor mounts with these buffers, or it renders an empty document.
 export function restoreWorkspace(
@@ -161,6 +176,10 @@ export function createWorkspace(deps: {
   editor: EditorBridge
   git: Git
   setPrompt: (prompt: Prompt) => void
+  prompt: () => Prompt
+  // Absent for the main view, which owns the store every side pane shares.
+  project?: ProjectBuffers
+  viewId: string
 }) {
   const {
     rootDir,
@@ -174,13 +193,14 @@ export function createWorkspace(deps: {
     editor,
     git,
     setPrompt,
+    viewId,
   } = deps
   const { say } = status
   const { config } = settings
 
-  const [buffers, setBuffers] = createStore<Record<string, FileBuffer>>(
-    restored.buffers
-  )
+  const project = deps.project ?? createProjectBuffers(restored.buffers)
+  const { buffers } = project
+  const setBuffers = project.writerFor(viewId)
   const [views, setViews] = createSignal<string[]>(restored.tabs)
   const [activeView, setActiveView] = createSignal<string | null>(
     restored.activePath
@@ -199,8 +219,12 @@ export function createWorkspace(deps: {
     return file && views().includes(file) ? file : null
   })
   const [previewPath, setPreviewPath] = createSignal<string | null>(null)
+  // An SVG is drawn on open: asking for a viewer is why one is opened at all.
+  const isRenderable = (path: string) => isMarkdownPath(path) || isSvgPath(path)
+  const opensRendered = (path: string) =>
+    isSvgPath(path) || (config.markdownPreview && isMarkdownPath(path))
   const [renderedPaths, setRenderedPaths] = createSignal<string[]>(
-    config.markdownPreview ? restored.tabs.filter(isMarkdownPath) : []
+    restored.tabs.filter(opensRendered)
   )
   const page = () => {
     const view = activeView()
@@ -235,6 +259,9 @@ export function createWorkspace(deps: {
   let holdSeq = 0
 
   const discardBuffer = (path: string) => {
+    if (project.openElsewhere(viewId, path)) {
+      return
+    }
     // Epoch, holdDisk and formatWait stay: a pending reassertAfterFormat still rewrites disk.
     formatAbort[path]?.abort()
     Reflect.deleteProperty(formatAbort, path)
@@ -277,11 +304,13 @@ export function createWorkspace(deps: {
     } else if (previewPath() === path) {
       setPreviewPath(null)
     }
-    if (fresh && config.markdownPreview && isMarkdownPath(path)) {
+    if (fresh && opensRendered(path)) {
       setRenderedPaths((prev) => [...prev, path])
     }
-    tree.reveal(path)
-    tree.setSelectedPath(path)
+    if (config.revealActiveFile) {
+      tree.reveal(path)
+      tree.setSelectedPath(path)
+    }
     setActiveView(path)
     setLastFile(path)
     panes.setFocus('editor')
@@ -307,7 +336,11 @@ export function createWorkspace(deps: {
   }
 
   const closeTab = (path: string, discardUnsaved = false) => {
-    if (!discardUnsaved && buffers[path]?.dirty) {
+    if (
+      !discardUnsaved &&
+      buffers[path]?.dirty &&
+      !project.openElsewhere(viewId, path)
+    ) {
       return setPrompt({
         kind: 'closeDirty',
         names: [basename(path)],
@@ -337,7 +370,36 @@ export function createWorkspace(deps: {
     }
     setRenderedPaths((prev) => prev.filter((p) => p !== path))
     discardBuffer(path)
+    if (isScratchPath(path)) {
+      rmSync(path, { force: true })
+      return
+    }
     setRecentlyClosed((prev) => [...prev.filter((p) => p !== path), path])
+  }
+
+  const newScratch = () => {
+    const path = createScratch()
+    openFile(path)
+    panes.setFocus('editor')
+  }
+
+  // A scratch tab has no place in the project until it is given one: Save is Save As.
+  const saveScratchAs = (scratch: string, target: string): string | null => {
+    const buffer = buffers[scratch]
+    if (!buffer) {
+      return 'Nothing to save'
+    }
+    if (exists(target)) {
+      return `${basename(target)} already exists`
+    }
+    mkdirSync(dirname(target), { recursive: true })
+    const err = writeFile(target, buffer.content, DEFAULT_ENCODING)
+    if (err) {
+      return err
+    }
+    closeTab(scratch, true)
+    openFile(target)
+    return null
   }
 
   const openPage = (kind: PageKind) => {
@@ -384,15 +446,15 @@ export function createWorkspace(deps: {
 
   const renderedPath = () => {
     const path = activePath()
-    return path && isMarkdownPath(path) && renderedPaths().includes(path)
+    return path && isRenderable(path) && renderedPaths().includes(path)
       ? path
       : null
   }
 
   const toggleRendered = () => {
     const path = activePath()
-    if (!path || !isMarkdownPath(path)) {
-      return say('Not a markdown file — the rendered view is for .md', 'warn')
+    if (!path || !isRenderable(path)) {
+      return say('No rendered view — it is for .md and .svg files', 'warn')
     }
     const rendered = !renderedPaths().includes(path)
     setRenderedPaths((prev) =>
@@ -436,6 +498,7 @@ export function createWorkspace(deps: {
     }
     pinTab(path)
     setContent(path, text)
+    scheduleDelayedSave()
   }
 
   // Pinned first: an edited preview tab must not be recycled out from under the edit.
@@ -965,7 +1028,7 @@ export function createWorkspace(deps: {
     const failed: string[] = []
     let saved = 0
     for (const path of Object.keys(buffers)) {
-      if (!buffers[path]!.dirty) {
+      if (!buffers[path]!.dirty || isScratchPath(path)) {
         continue
       }
       const result = autoSave(path)
@@ -980,7 +1043,17 @@ export function createWorkspace(deps: {
     return { failed, saved, skipped }
   }
 
-  const saveDirtyOnBlur = () => {
+  let delayedSave: ReturnType<typeof setTimeout> | undefined
+  onCleanup(() => clearTimeout(delayedSave))
+  const scheduleDelayedSave = () => {
+    if (config.autoSave !== 'afterDelay') {
+      return
+    }
+    clearTimeout(delayedSave)
+    delayedSave = setTimeout(autoSaveDirty, config.autoSaveDelay)
+  }
+
+  const autoSaveDirty = () => {
     const { saved, skipped, failed } = saveDirty()
     if (saved > 1) {
       say(`Saved ${saved} files`)
@@ -1240,7 +1313,7 @@ export function createWorkspace(deps: {
   }
 
   const autoSaveLeft = (path: string) => {
-    if (!config.autoSaveOnBlur) {
+    if (config.autoSave !== 'onFocusChange' || isScratchPath(path)) {
       return
     }
     if (!tabs().includes(path)) {
@@ -1300,6 +1373,34 @@ export function createWorkspace(deps: {
     )
   )
 
+  const unregister = project.register({
+    adopt: (paths) => {
+      const fresh = paths.filter((path) => !views().includes(path))
+      if (fresh.length > 0) {
+        setViews([...views(), ...fresh])
+      }
+    },
+    id: viewId,
+    prompts: { prompt: deps.prompt, setPrompt },
+    status,
+    tabs,
+  })
+  // A pane closing with unsaved text hands the tab to a view that stays, rather than losing it.
+  onCleanup(() => {
+    const [heir] = project.others(viewId)
+    const left = tabs().filter((path) => !project.openElsewhere(viewId, path))
+    unregister()
+    if (!heir) {
+      return
+    }
+    heir.adopt(left.filter((path) => buffers[path]?.dirty))
+    for (const path of left) {
+      if (!buffers[path]?.dirty) {
+        discardBuffer(path)
+      }
+    }
+  })
+
   return {
     acceptConflict,
     activateNode,
@@ -1309,6 +1410,7 @@ export function createWorkspace(deps: {
     applyMatchReplace,
     applyProjectReplace,
     applyReplacement,
+    autoSaveDirty,
     buffers,
     clashWarning,
     closePage,
@@ -1321,6 +1423,7 @@ export function createWorkspace(deps: {
     formatActive,
     formatOpen,
     mergeConflicts,
+    newScratch,
     notice,
     onEditorChange,
     onPageClose,
@@ -1330,6 +1433,7 @@ export function createWorkspace(deps: {
     pageOpen,
     pinTab,
     previewPath,
+    project,
     remapPaths,
     renderedPath,
     reopenTab,
@@ -1337,7 +1441,7 @@ export function createWorkspace(deps: {
     resolveConflict,
     saveActive,
     saveAll,
-    saveDirtyOnBlur,
+    saveScratchAs,
     saveWithoutFormatting,
     setConflict,
     setNotice,

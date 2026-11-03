@@ -11,8 +11,13 @@ import {
   pressEscape,
   pressTimes,
   settle,
+  until,
+  untilFrame,
 } from './helpers'
 import type { Harness } from './helpers'
+
+// These walk the tree from the file just opened, which needs the tree to follow it.
+const REVEAL = { revealActiveFile: true }
 
 const PROJECT = {
   'alpha.ts': 'const alpha = 1\n',
@@ -50,7 +55,7 @@ describe('freePath', () => {
 describe('copying a file with c and p', () => {
   test('into another folder, leaving the original alone', async () => {
     const dir = fixture(PROJECT)
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await open(t, 'alpha.ts')
 
     await press(t, (input) => input.typeText('c'))
@@ -58,7 +63,7 @@ describe('copying a file with c and p', () => {
 
     await press(t, (input) => input.pressArrow('up'))
     await press(t, (input) => input.typeText('p'))
-    await settle(t)
+    await untilFrame(t, 'Copied alpha.ts to src/')
 
     expect(readFileSync(join(dir, 'src/alpha.ts'), 'utf-8')).toBe(
       'const alpha = 1\n'
@@ -69,12 +74,12 @@ describe('copying a file with c and p', () => {
 
   test('beside itself, which is how a file is duplicated', async () => {
     const dir = fixture(PROJECT)
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await open(t, 'alpha.ts')
 
     await press(t, (input) => input.typeText('c'))
     await press(t, (input) => input.typeText('p'))
-    await settle(t)
+    await until(t, () => existsSync(join(dir, 'alpha copy.ts')))
 
     expect(readFileSync(join(dir, 'alpha copy.ts'), 'utf-8')).toBe(
       'const alpha = 1\n'
@@ -84,14 +89,14 @@ describe('copying a file with c and p', () => {
 
   test('the clipboard survives the paste, so it can be dropped again', async () => {
     const dir = fixture(PROJECT)
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await open(t, 'alpha.ts')
 
     await press(t, (input) => input.typeText('c'))
     await press(t, (input) => input.typeText('p'))
-    await settle(t)
+    await until(t, () => existsSync(join(dir, 'alpha copy.ts')))
     await press(t, (input) => input.typeText('p'))
-    await settle(t)
+    await until(t, () => existsSync(join(dir, 'alpha copy 2.ts')))
 
     expect(existsSync(join(dir, 'alpha copy.ts'))).toBe(true)
     expect(existsSync(join(dir, 'alpha copy 2.ts'))).toBe(true)
@@ -99,12 +104,12 @@ describe('copying a file with c and p', () => {
 
   test('a folder goes with everything inside it', async () => {
     const dir = fixture(PROJECT)
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await selectNth(t, 2)
     await press(t, (input) => input.typeText('c'))
     await press(t, (input) => input.pressArrow('up'))
     await press(t, (input) => input.typeText('p'))
-    await settle(t)
+    await until(t, () => existsSync(join(dir, 'lib/src/keep.ts')))
 
     expect(readFileSync(join(dir, 'lib/src/keep.ts'), 'utf-8')).toBe(
       'const keep = 1\n'
@@ -114,28 +119,28 @@ describe('copying a file with c and p', () => {
 
   test('a folder refuses to be copied inside itself', async () => {
     const dir = fixture(PROJECT)
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await selectNth(t, 2)
     await press(t, (input) => input.typeText('c'))
     await press(t, (input) => input.typeText('p'))
-    await settle(t)
+    await untilFrame(t, 'Cannot copy src into itself')
 
     expect(t.captureCharFrame()).toContain('Cannot copy src into itself')
     expect(existsSync(join(dir, 'src/src'))).toBe(false)
   })
 
   test('pasting with nothing taken says so', async () => {
-    const t = await launch(fixture(PROJECT))
+    const t = await launch(fixture(PROJECT), REVEAL)
     await selectNth(t, 1)
     await press(t, (input) => input.typeText('p'))
-    await settle(t)
+    await untilFrame(t, 'Nothing taken')
 
     expect(t.captureCharFrame()).toContain('Nothing taken')
   })
 
   test('Esc drops a copy without touching anything', async () => {
     const dir = fixture(PROJECT)
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await open(t, 'alpha.ts')
 
     await press(t, (input) => input.typeText('c'))
@@ -149,17 +154,17 @@ describe('copying a file with c and p', () => {
 
   test('a cut is still spent by its paste, unlike a copy', async () => {
     const dir = fixture(PROJECT)
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await open(t, 'alpha.ts')
 
     await press(t, (input) => input.typeText('x'))
     await press(t, (input) => input.pressArrow('up'))
     await press(t, (input) => input.typeText('p'))
-    await settle(t)
+    await until(t, () => existsSync(join(dir, 'src/alpha.ts')))
     expect(existsSync(join(dir, 'src/alpha.ts'))).toBe(true)
 
     await press(t, (input) => input.typeText('p'))
-    await settle(t)
+    await untilFrame(t, 'Nothing taken')
     expect(t.captureCharFrame()).toContain('Nothing taken')
   })
 })

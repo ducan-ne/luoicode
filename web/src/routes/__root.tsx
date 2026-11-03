@@ -16,7 +16,7 @@ const LD = {
   '@type': 'SoftwareApplication',
   applicationCategory: 'DeveloperApplication',
   description:
-    'A code editor that lives in your terminal. One self-contained binary — tree-sitter syntax, language servers, git, search, vim mode, extensions.',
+    'A code editor that lives in your terminal. One self-contained binary — fast syntax highlighting, language servers, git, search, vim mode, extensions.',
   downloadUrl: `${SITE}/install`,
   license: 'https://github.com/letstri/druk/blob/main/LICENSE',
   name: 'druk',
@@ -39,7 +39,7 @@ export const Route = createRootRoute({
       { title: 'druk — a code editor in your terminal' },
       {
         content:
-          'druk is a code editor that lives in your terminal. One self-contained binary — tree-sitter syntax, language servers, git, search, vim mode, extensions. No Node, no Electron, no window.',
+          'druk is a code editor that lives in your terminal. One self-contained binary — fast syntax highlighting, language servers, git, search, vim mode, extensions. No Node, no Electron, no window.',
         name: 'description',
       },
       { content: '#0d1117', name: 'theme-color' },
@@ -51,7 +51,7 @@ export const Route = createRootRoute({
       },
       {
         content:
-          'One self-contained binary. Tree-sitter syntax, language servers, git, search, vim mode, extensions.',
+          'One self-contained binary. Fast syntax highlighting, language servers, git, search, vim mode, extensions.',
         property: 'og:description',
       },
       { content: 'website', property: 'og:type' },
@@ -70,7 +70,7 @@ export const Route = createRootRoute({
       },
       {
         content:
-          'One self-contained binary. Tree-sitter syntax, language servers, git, search, vim mode, extensions.',
+          'One self-contained binary. Fast syntax highlighting, language servers, git, search, vim mode, extensions.',
         name: 'twitter:description',
       },
       { content: `${SITE}/og.png`, name: 'twitter:image' },

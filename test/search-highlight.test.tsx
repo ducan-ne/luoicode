@@ -30,7 +30,7 @@ const FILE = [
 // query field carries that word too, so the rows are picked by what the file holds.
 const tints = (t: Harness) =>
   (t.captureSpans() as unknown as Frame).lines
-    .filter((line) => line.spans.some((span) => span.text === 'const'))
+    .filter((line) => line.spans.some((span) => span.text.trim() === 'const'))
     .map((line) => hex(line.spans.find((span) => span.text === 'definer')?.bg))
 
 async function search(query: string) {

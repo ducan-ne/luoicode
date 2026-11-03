@@ -1,4 +1,4 @@
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 
 import { createMemo, createSignal } from 'solid-js'
 
@@ -57,6 +57,7 @@ const PROMPT_TITLES: Partial<Record<PromptKind, string>> = {
   renameBranch: 'Rename branch to',
   reviewNote: 'Review note',
   reviewReply: 'Reply',
+  saveAs: 'Save as (path in the project)',
   workspaceOpen: 'Open folder',
   workspaceSymbol: 'Workspace symbol',
 }
@@ -67,6 +68,12 @@ export function createPromptState() {
 }
 
 export type PromptState = ReturnType<typeof createPromptState>
+
+// What a project-wide controller needs of a view's prompt.
+export interface PromptSlot {
+  prompt: () => Prompt
+  setPrompt: (prompt: Prompt) => void
+}
 
 export function createPromptHandlers(deps: {
   rootDir: string
@@ -87,6 +94,8 @@ export function createPromptHandlers(deps: {
   market: Market
   review: Review
   workspaces: Workspaces
+  // A Rex side pane: quitting it closes the pane, its unsaved tabs going to the main view.
+  closePane?: () => void
 }) {
   const { renderer, rootDir, state, status, tree, panes, editor, workspace } =
     deps
@@ -106,6 +115,9 @@ export function createPromptHandlers(deps: {
   const { say } = status
 
   const quit = (discardUnsaved = false) => {
+    if (deps.closePane) {
+      return deps.closePane()
+    }
     const dirty = workspace.dirtyPaths()
     if (!discardUnsaved && dirty.length > 0) {
       return setPrompt({
@@ -149,6 +161,12 @@ export function createPromptHandlers(deps: {
       tree.expand(p.dir)
       workspace.openFile(path)
       say(`Created ${name}`)
+    } else if (p.kind === 'saveAs') {
+      const err = workspace.saveScratchAs(p.scratch, resolve(rootDir, name))
+      if (err) {
+        return say(err, 'error')
+      }
+      say(`Saved ${name}`)
     } else if (p.kind === 'newFolder') {
       const path = join(p.dir, name)
       const err = createDir(path)
@@ -482,11 +500,8 @@ export function createPromptHandlers(deps: {
           p.options
         )
       }
-      // An npm server is answered by the manager choice: `confirmation` returns null for it.
+      // Answered by the package-manager choice, in Overlays.
       case 'installServer': {
-        if (p.install.kind === 'download') {
-          lsp.install(p.id, p.name, p.install)
-        }
         return
       }
       case 'uninstallServer': {
@@ -500,13 +515,7 @@ export function createPromptHandlers(deps: {
         return market.activate(p.choices[0]!.id)
       }
       case 'uninstallExtension': {
-        // Servers first: `lsp.uninstall` reads the registry the removal reloads; one at a time.
-        ;(async () => {
-          for (const server of p.servers) {
-            await lsp.uninstall(server.id)
-          }
-          market.remove(p.id)
-        })()
+        market.remove(p.id)
         break
       }
       default: {
@@ -555,6 +564,10 @@ export function createPromptHandlers(deps: {
   }
   const promptValue = () => {
     const p = prompt()
+    if (p?.kind === 'saveAs') {
+      const dir = relative(rootDir, tree.targetDir())
+      return dir && !dir.startsWith('..') ? `${dir}${sep}` : ''
+    }
     if (p?.kind === 'rename') {
       return basename(p.target)
     }
@@ -727,24 +740,13 @@ export function createPromptHandlers(deps: {
       case 'uninstallExtension': {
         return {
           danger: true,
-          message:
-            p.servers.length > 0
-              ? `Delete ${p.name} and druk's copy of ${p.servers.map((server) => server.name).join(', ')}?`
-              : `Delete ${p.name}? Its folder in the extensions directory goes with it.`,
+          message: `Delete ${p.name}? Its folder in the extensions directory goes with it.`,
           title: 'Uninstall extension',
           verb: 'uninstall it',
         }
       }
       case 'installServer': {
-        if (p.install.kind !== 'download') {
-          return null
-        }
-        return {
-          danger: false,
-          message: `${p.name} is not installed. Download it into ${SERVER_ROOT}?`,
-          title: 'Language server missing',
-          verb: 'download it',
-        }
+        return null
       }
       // Several appearances are a `ChoiceModal` in Overlays, hence the null.
       case 'activateExtension': {
@@ -762,13 +764,7 @@ export function createPromptHandlers(deps: {
       case 'installExtension': {
         return {
           danger: false,
-          message: [
-            p.why,
-            `${p.name} adds ${p.summary}.`,
-            p.runs.length > 0 ? `It runs: ${p.runs.join(', ')}` : '',
-          ]
-            .filter(Boolean)
-            .join(' '),
+          message: `${p.why} ${p.name} adds ${p.summary}.`,
           title: 'Extension available',
           verb: 'install it',
         }

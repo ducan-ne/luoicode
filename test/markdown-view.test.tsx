@@ -85,7 +85,7 @@ test('a file that is not markdown says so instead of rendering', async () => {
   const t = await launch(fixture({ 'a.ts': 'const a = 1\n' }))
   await openFile(t, 'a.ts')
   await runCommand(t, 'Markdown: rendered')
-  await until(t, () => frame(t).includes('Not a markdown file'))
+  await until(t, () => frame(t).includes('No rendered view'))
   expect(frame(t)).toContain('const a = 1')
 })
 

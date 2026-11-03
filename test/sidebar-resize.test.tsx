@@ -13,6 +13,7 @@ import {
   pressEscape,
   runCommand,
   settle,
+  until,
 } from './helpers'
 import type { Harness } from './helpers'
 import { initRepo } from './repo'
@@ -293,14 +294,13 @@ describe('what must not move when the sidebar does', () => {
     writeFileSync(join(dir, 'fresh.ts'), 'new\n')
 
     const t = await launch(dir)
-    await settle(t)
-
     const markColumns = () =>
       t
         .captureCharFrame()
         .split('\n')
         .map((row) => Math.max(row.indexOf(' U '), row.indexOf(' M ')))
         .filter((at) => at >= 0)
+    await until(t, () => markColumns().length === 2)
 
     const before = markColumns()
     expect(before.length).toBe(2)
@@ -365,11 +365,11 @@ describe('the automatic default width', () => {
   })
 
   test('grows with the terminal', async () => {
-    const wide = await launch(fixture(PROJECT), {}, { width: 200 })
-    expect(dividerAt(wide)).toBeGreaterThan(30)
+    const wide = dividerAt(await launch(fixture(PROJECT), {}, { width: 200 }))
+    expect(wide).toBeGreaterThan(30)
 
     const wider = await launch(fixture(PROJECT), {}, { width: 240 })
-    expect(dividerAt(wider)).toBeGreaterThan(dividerAt(wide))
+    expect(dividerAt(wider)).toBeGreaterThan(wide)
   })
 
   test('never takes more than the editor can spare', async () => {

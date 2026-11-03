@@ -26,7 +26,7 @@ test('on a short terminal the table windows instead of clipping the footer', asy
 })
 
 test('a tall terminal shows every section with the plain footer', async () => {
-  const t = await openHelp(83)
+  const t = await openHelp(84)
   const frame = t.captureCharFrame()
 
   for (const section of [

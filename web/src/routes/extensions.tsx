@@ -8,23 +8,21 @@ export const Route = createFileRoute('/extensions')({
   head: () => ({
     links: [{ href: 'https://druk.sh/extensions', rel: 'canonical' }],
     meta: [
-      { title: 'druk extensions — languages, servers, themes, icons' },
+      { title: 'druk extensions — themes and icon sets' },
       {
         content:
-          "Every extension in druk's market: languages and their servers, themes, icon sets. A manifest is JSON, not code — installing one runs nothing.",
+          "Every extension in druk's market: themes and icon sets. A manifest is JSON, not code — installing one runs nothing.",
         name: 'description',
       },
       { content: 'druk extensions', property: 'og:title' },
       {
-        content:
-          'Languages, language servers, themes and icon sets for druk. JSON manifests, not code.',
+        content: 'Themes and icon sets for druk. JSON manifests, not code.',
         property: 'og:description',
       },
       { content: 'https://druk.sh/extensions', property: 'og:url' },
       { content: 'druk extensions', name: 'twitter:title' },
       {
-        content:
-          'Languages, language servers, themes and icon sets for druk. JSON manifests, not code.',
+        content: 'Themes and icon sets for druk. JSON manifests, not code.',
         name: 'twitter:description',
       },
     ],
@@ -33,43 +31,20 @@ export const Route = createFileRoute('/extensions')({
 
 const REPO = 'https://github.com/letstri/druk/tree/main/extensions'
 
-type Category = 'language' | 'lsp' | 'theme' | 'icons'
+type Category = 'theme' | 'icons'
 
 interface Extension {
   id: string
   name: string
   version: string
   description: string
-  provides: { themes: string[]; icons: string[]; filetypes: string[] }
+  provides: { themes: string[]; icons: string[] }
   categories: string[]
 }
-
-// Mirrors src/extensions/builtin.ts; the catalog does not mark preinstalled manifests.
-const BUILTIN = new Set([
-  'typescript',
-  'json',
-  'markdown',
-  'html',
-  'css',
-  'yaml',
-  'toml',
-  'dotenv',
-  'diff',
-])
 
 const EXTENSIONS = catalog.extensions as Extension[]
 
 const GROUPS: { key: Category; label: string; note: string }[] = [
-  {
-    key: 'language',
-    label: 'languages',
-    note: 'grammar, highlight query, comment token — and, where one exists, the server that serves it',
-  },
-  {
-    key: 'lsp',
-    label: 'linters',
-    note: 'a server that reports beside whichever one serves the file',
-  },
   {
     key: 'theme',
     label: 'themes',
@@ -83,20 +58,11 @@ const GROUPS: { key: Category; label: string; note: string }[] = [
 ]
 
 function groupOf(extension: Extension): Category {
-  if (extension.categories.includes('language')) {
-    return 'language'
-  }
-  if (extension.categories.includes('theme')) {
-    return 'theme'
-  }
-  if (extension.categories.includes('icons')) {
-    return 'icons'
-  }
-  return 'lsp'
+  return extension.categories.includes('theme') ? 'theme' : 'icons'
 }
 
 function haystack(extension: Extension): string {
-  const { themes, icons, filetypes } = extension.provides
+  const { themes, icons } = extension.provides
   return [
     extension.id,
     extension.name,
@@ -104,16 +70,15 @@ function haystack(extension: Extension): string {
     ...extension.categories,
     ...themes,
     ...icons,
-    ...filetypes,
   ]
     .join(' ')
     .toLowerCase()
 }
 
 function Row({ extension }: { extension: Extension }) {
-  const { themes, icons, filetypes } = extension.provides
-  // A lone filetype named after the extension repeats the row's name.
-  const registers = [...filetypes, ...themes, ...icons].filter(
+  const { themes, icons } = extension.provides
+  // A lone theme named after the extension repeats the row's name.
+  const registers = [...themes, ...icons].filter(
     (name, _, all) => all.length > 1 || name !== extension.id
   )
   return (
@@ -123,12 +88,6 @@ function Row({ extension }: { extension: Extension }) {
           {extension.name}
         </a>
         <span className="ext-ver">{extension.version}</span>
-        {BUILTIN.has(extension.id) ? (
-          <span className="ext-tag built">built in</span>
-        ) : null}
-        {extension.categories.includes('lsp') ? (
-          <span className="ext-tag">lsp</span>
-        ) : null}
       </div>
       <div className="ext-desc">{extension.description}</div>
       {registers.length > 0 ? (
@@ -170,12 +129,11 @@ function Extensions() {
           in the market.
         </h1>
         <p className="comment">
-          # a manifest is JSON, not code: installing one runs nothing. grammars
-          are already in the binary, so a language extension is one small file.
+          # a manifest is JSON, not code: installing one runs nothing.
         </p>
         <p className="prompt" style={{ marginTop: '1.5rem' }}>
           <span className="ps1">$</span> druk .{' '}
-          <span className="comment"># then Ctrl+Opt+X</span>
+          <span className="comment"># then Ctrl+Shift+X</span>
         </p>
         <p className="comment">
           # or drop the manifest in ~/.config/druk/extensions/&lt;id&gt;.json
@@ -192,7 +150,7 @@ function Extensions() {
               type="search"
               aria-label="Filter extensions"
               value={query}
-              placeholder="filter by name, language, theme…"
+              placeholder="filter by name or theme…"
               autoComplete="off"
               spellCheck={false}
               onChange={(event) => setQuery(event.target.value)}

@@ -3,7 +3,6 @@ import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ALT } from '../src/ui/keys'
 import {
   fixture,
   launch,
@@ -61,7 +60,7 @@ test('the footer offers to follow the specifier the cursor is on', async () => {
   expect(bar(t)).not.toContain('open path')
 
   await pressTimes(t, 10, (input) => input.pressArrow('right'))
-  await until(t, () => bar(t).includes(`Ctrl+${ALT}+O open path`))
+  await until(t, () => bar(t).includes(`Ctrl+Shift+O open path`))
 }, 15_000)
 
 test('a rebound command shows its new chord in the palette', async () => {
@@ -74,7 +73,7 @@ test('a rebound command shows its new chord in the palette', async () => {
 test('running a keyed command from the palette names the key', async () => {
   const t = await launch(fixture(PROJECT))
   await runCommand(t, 'Toggle sidebar')
-  await until(t, () => bar(t).includes('Tip: Ctrl+B'))
+  await until(t, () => bar(t).includes('Tip: Ctrl+Shift+B'))
   expect(bar(t)).toContain('Show / hide sidebar')
 })
 

@@ -14,7 +14,7 @@ export function createFileOps(deps: {
   status: Status
   tree: Tree
   workspace: Workspace
-  renderer: { copyToClipboardOSC52: (text: string) => void }
+  renderer: { copyToClipboardOSC52: (text: string) => boolean }
 }) {
   const { rootDir, status, tree, workspace, renderer } = deps
   const { say, setBusy, whileFree } = status
@@ -211,19 +211,15 @@ export function createFileOps(deps: {
     const outside = rel === '..' || rel.startsWith(`..${sep}`)
     const text = kind === 'relative' && !outside ? rel : path
 
-    copyToClipboard(text)
-    // Both routes: the subprocess reaches this machine, OSC 52 the terminal the user sits at.
-    renderer.copyToClipboardOSC52(text)
+    copyToClipboard(text, renderer)
     if (kind === 'relative' && outside) {
       return say(`Copied ${text} — outside the project`, 'warn')
     }
     say(`Copied ${text}`)
   }
 
-  // Both routes, as copyPath does: OSC 52 is what reaches the machine an SSH session is really on.
   const copyLink = (url: string) => {
-    copyToClipboard(url)
-    renderer.copyToClipboardOSC52(url)
+    copyToClipboard(url, renderer)
   }
 
   const cancelTake = () => {

@@ -72,11 +72,13 @@ function Home() {
           <span className="comment"># what's inside</span>
         </p>
         <div className="out">
-          <Feat name="tree-sitter syntax">
-            eight languages built in, thirty more one install away
+          <Feat name="syntax">
+            ts, tsx, js, jsx, json, markdown, shell and rust — a 4 MB file
+            colours in milliseconds
           </Feat>
           <Feat name="language servers">
-            your own — diagnostics, completion, go to definition, auto-import
+            typescript, oxlint, json, bash and rust-analyzer — diagnostics,
+            completion, go to definition, auto-import
           </Feat>
           <Feat name="git">
             stage, commit, sync, stash; diffs inline or side-by-side; merge
@@ -93,9 +95,7 @@ function Home() {
           <Feat name="views">
             markdown rendered in place — mermaid diagrams included — and images
           </Feat>
-          <Feat name="folding">
-            from indentation, so it works even where no grammar does
-          </Feat>
+          <Feat name="folding">from indentation, so it works in any file</Feat>
           <Feat name="vim mode">
             plus custom keybindings and themes that follow the OS appearance
           </Feat>
@@ -108,9 +108,7 @@ function Home() {
       <section className="section">
         <p className="prompt">
           <span className="ps1">$</span> druk --extensions{' '}
-          <span className="comment">
-            # languages, servers, themes, icon sets
-          </span>
+          <span className="comment"># themes, icon sets</span>
         </p>
         <div className="out">
           <p className="prompt">

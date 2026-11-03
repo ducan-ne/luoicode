@@ -1,7 +1,7 @@
 # Druk
 
 A code editor for the terminal. File tree, tabs, search, git marks and syntax
-highlighting for 30+ languages — keyboard and mouse.
+highlighting for TypeScript, JavaScript, JSON, Markdown and Rust — keyboard and mouse.
 
 ![druk editing a TypeScript file](./screenshot.png)
 
@@ -28,6 +28,9 @@ Linux (arm64, x64) and Windows (x64).
 
 `druk update` upgrades whichever way you installed, printing the command first.
 `druk diffs [path]` opens straight on the uncommitted changes, sidebar hidden.
+`druk git [path]` opens on the source-control panel, with no tabs restored.
+Inside Rex, `Ctrl+\` opens the file in a split that is a whole druk of its own — tabs,
+`Ctrl+P`, the palette — sharing the same buffers, so an edit in either pane is in both.
 
 <details>
 <summary>Install options</summary>
@@ -52,8 +55,10 @@ druk src/main.ts:42:7 # …at line 42, column 7
 
 ## The basics
 
-A **file tree** on the left, **tabs** along the top, the **editor**, and a status bar with
-the branch, unsaved state and cursor position.
+A **file tree** on the left, **tabs** along the top and the **editor**. The status bar —
+the branch, unsaved state and cursor position — is off by default; turn it on in settings
+→ Appearance → Status bar. With it off, a message floats at the bottom right for a few
+seconds instead.
 
 - `Tab` moves from the tree to the editor, `Esc` moves back. In the tree: `↑` `↓` to move,
   `→` `←` to open and close folders, `Enter` to open a file.
@@ -68,17 +73,19 @@ the branch, unsaved state and cursor position.
 
 | Key | Does |
 | --- | --- |
-| `F1` or `Ctrl+Opt+P` | Command palette |
+| `F1` or `Ctrl+Shift+P` | Command palette |
 | `Ctrl+P` or `Ctrl+O` | Open any file in the project (fuzzy) |
 | `Ctrl+K` | Peek at every key for the pane you are in |
 | `Ctrl+T` | Switch between open tabs |
 | `Ctrl+S` | Save |
 | `Ctrl+F` | Find in this file (`Tab` adds replace) |
-| `Ctrl+Opt+F` | Find in the whole project (`Ctrl+R` too, outside vim mode) |
+| `Ctrl+Shift+F` | Find in the whole project (`Ctrl+R` too, outside vim mode) |
 | `Ctrl+G` | Go to line |
 | `Ctrl+N` | New file |
 | `Ctrl+W` | Close tab |
-| `Ctrl+B` | Show / hide the sidebar |
+| `Ctrl+Shift+B` | Show / hide the sidebar |
+| `Ctrl+B` / `F12` | Go to definition |
+| `Opt+R` | Reveal the file in Finder (File Explorer, the file manager) |
 | `Ctrl+Q` | Quit |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste (system clipboard, OSC52 over SSH) |
@@ -86,24 +93,25 @@ the branch, unsaved state and cursor position.
 | `Ctrl+/` or `Ctrl+L` | Toggle comment |
 | `Opt+↑` / `↓` | Move line or selection |
 | `Opt+Shift+↑` / `↓` | Duplicate line or selection |
-| `Ctrl+Opt+T` | Reopen closed tab |
+| `Ctrl+Shift+T` | Reopen closed tab |
 | `F8` / `Shift+F8` | Next / previous problem |
-| `Ctrl+Opt+←` / `→` | Previous / next tab |
-| `Ctrl+Opt+C` | Copy the path of this file |
-| `Ctrl+Opt+G` | Source control panel |
-| `Ctrl+Opt+R` | Review panel |
-| `Ctrl+Opt+A` | Note this line for a review |
-| `Ctrl+Opt+M` | Markdown: rendered / source |
-| `Ctrl+Opt+X` | Extensions panel |
+| `Ctrl+Shift+[` / `]` | Previous / next tab (`Ctrl+Opt+←` / `→` without the kitty protocol) |
+| `Ctrl+Shift+C` | Copy the path of this file |
+| `Ctrl+Shift+G` | Source control panel |
+| `Ctrl+Shift+R` | Review panel |
+| `Ctrl+Shift+A` | Note this line for a review |
+| `Ctrl+Shift+M` | Markdown: rendered / source |
+| `Ctrl+Shift+X` | Extensions panel |
 | `Ctrl+Opt+W` | Switch workspace (worktrees + recent folders) |
 
 In the tree: `a` new file, `A` new folder, `r` rename, `d` delete, `x` cut, `c` copy,
 `p` paste here, `Shift+↑`/`↓` select several rows, `[` / `]` resize the sidebar.
 
-`Ctrl+C` copies when text is selected and quits when nothing is. Most terminals cannot
-tell `Ctrl+Shift` from plain `Ctrl`, so a second modifier is spelled `Ctrl+Opt` —
-terminals speaking the kitty keyboard protocol take `Ctrl+Shift` too. `Opt` is Option (⌥)
-on macOS, `Alt` everywhere else.
+`Ctrl+C` copies when text is selected and quits when nothing is. A second modifier is
+`Ctrl+Shift`, which needs a terminal speaking the kitty keyboard protocol (Ghostty, kitty,
+WezTerm, iTerm2 with it turned on). Elsewhere `Ctrl+Shift` arrives as plain `Ctrl`, so each
+of those chords also answers to `Ctrl+Opt` — `Ctrl+Opt+F` is find in project everywhere.
+`Opt` is Option (⌥) on macOS, `Alt` everywhere else.
 
 Non-English layouts, dead keys and IMEs work: shortcuts follow the physical key, typing
 follows the text your layout produces. On macOS, configuring Option solely as a Meta key
@@ -111,7 +119,7 @@ prevents character entry.
 
 ## Search
 
-`Ctrl+F` searches the open file, `Ctrl+Opt+F` the project. Whatever you had selected is
+`Ctrl+F` searches the open file, `Ctrl+Shift+F` the project. Whatever you had selected is
 already in the box, and the panel reopens with the query and position you left it on.
 Results are grouped by file with the hit previewed in context; `Tab` folds a file.
 
@@ -132,7 +140,7 @@ Changed lines are marked in the gutter and beside the scrollbar; files in the tr
 `M` `A` `U` `D` marks, and the status bar shows the branch and its distance from upstream
 (`⎇ main ↑2 ↓1 ~3`). Work done in another terminal shows up without a restart.
 
-`Ctrl+Opt+G` swaps the sidebar for a source-control panel: `↑↓` walks the changes and
+`Ctrl+Shift+G` swaps the sidebar for a source-control panel: `↑↓` walks the changes and
 opens the diff beside it, `a` stacks every file in one scrollable page, `c` commits,
 `d` discards, `p` pushes, `b` switches branch, `s` syncs, `g` opens the commit graph.
 Pull, fetch, stash, undo-commit, branch comparison, worktrees and conflict resolution are
@@ -145,8 +153,8 @@ web does, and `o` opens the pull request in the browser. It goes through the
 
 ## Review
 
-`Ctrl+Opt+A` notes the line or selection under the cursor as an **issue**, **suggestion**,
-**question** or **note**, shown as `◆` in the gutter and after the line. `Ctrl+Opt+R`
+`Ctrl+Shift+A` notes the line or selection under the cursor as an **issue**, **suggestion**,
+**question** or **note**, shown as `◆` in the gutter and after the line. `Ctrl+Shift+R`
 opens the panel: `↑↓` pages the file beside the list and opens the remark as a card under
 its line, `r` answers one (making a thread), `Backspace` drops one.
 
@@ -186,55 +194,32 @@ druk remembers each project's open tabs, active file and expanded folders. `Ctrl
 switches to another folder — every worktree of the open repositories, then every folder
 druk has been opened on.
 
+## Languages
+
+druk highlights `.ts`, `.tsx`, `.js`, `.jsx`, `.json`, `.md`, `.rs` and shell scripts (`.sh`, `.bash`, `.zsh`, `.zshrc`, …), and opens everything
+else as plain text. The colours come from [`@pierre/highlights`](https://diffs.com/highlights),
+a set of fast hand-written lexers, so a multi-megabyte file colours in milliseconds.
+
+Language servers, when they are installed: **typescript-language-server** (or `tsc --lsp`
+for a TypeScript 7 project), **oxlint**, **vscode-json-language-server**,
+**bash-language-server** and **rust-analyzer**. druk offers to install the npm ones the first time a file needs them.
+A file can have several servers, and druk runs all of them, so oxlint reports beside the
+TypeScript server.
+
 ## Extensions
 
-**Almost everything druk does with a language or a colour is an extension**, and the
-market is a folder in this repository that druk reads directly — so a new theme or
-language reaches you when its pull request merges, not when druk next releases.
+Extensions are themes and file-icon sets. The market is a folder in this repository that
+druk reads directly, so a new theme reaches you when its pull request merges, not when
+druk next releases.
 
-Out of the box: TypeScript, JavaScript and their React dialects, JSON, Markdown, HTML,
-CSS, YAML and TOML. Go, Rust, Python, C, C++, Java, Ruby, Elixir, PHP, Swift, Lua, Bash
-and about fifteen more are one install away, each bringing its language server. A language
-may have several servers and druk runs all of them — so **ESLint** reports beside
-whichever language server already serves the file.
-
-`Ctrl+Opt+X` opens the extensions panel: `/` searches what you have and what the market
-offers alike, `Enter` installs (or toggles an installed one) after naming what it adds and
-any command druk would run, `Backspace` uninstalls, `u` updates everything. druk also
-offers on its own — open a Go file with no Go extension and it says so.
+`Ctrl+Shift+X` opens the extensions panel: `/` searches what you have and what the market
+offers alike, `Enter` installs (or toggles an installed one), `Backspace` uninstalls, `u`
+updates everything.
 
 An extension is a JSON manifest — installing one runs nothing. Write your own into
 `~/.config/druk/extensions/<name>.json`, or a project's `<project>/.druk/extensions/`, and
-press `r` in the panel:
-
-```json
-{
-  "id": "nim",
-  "name": "Nim",
-  "version": "1.0.0",
-  "languages": [
-    {
-      "id": "nim",
-      "lineComment": "#",
-      "extensions": [".nim"],
-      "grammar": { "wasm": "grammar.wasm", "query": "highlights.scm" }
-    }
-  ],
-  "languageServers": [
-    {
-      "id": "nim",
-      "command": ["nimlangserver"],
-      "filetypes": ["nim"],
-      "install": { "kind": "manual", "command": "nimble install nimlangserver" }
-    }
-  ]
-}
-```
-
-An extension is one kind or the other: a **language** (as above) or an **appearance**
-(`themes` and `icons`). `grammar` can also be `{"vendored": "go"}` for a grammar already
-inside druk, or a `patterns` list of regexes where no grammar exists. An `id` matching one
-already registered replaces it — that is how to repaint `dark`.
+press `r` in the panel. An `id` matching a theme already registered replaces it — that is
+how to repaint `dark`.
 
 [`extensions/README.md`](https://github.com/letstri/druk/tree/main/extensions) has the full
 shape, and contributing one is a JSON file and a pull request.

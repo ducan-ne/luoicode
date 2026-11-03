@@ -1,5 +1,5 @@
 import type { KeyEvent } from '@opentui/core'
-import { onBlur, useKeyboard } from '@opentui/solid'
+import { onBlur, useKeyboard, useRenderer } from '@opentui/solid'
 import { createSignal, onCleanup } from 'solid-js'
 
 import { chordFor } from './keys'
@@ -14,6 +14,8 @@ interface TargetBox {
 
 interface Target {
   id: number
+  // A Rex side pane is another renderer: its buttons are not the main view's.
+  owner: object
   command: () => string
   box: () => TargetBox | null
 }
@@ -24,7 +26,7 @@ let nextId = 1
 // Renderable boxes are not signals: without this a button mounting mid-peek never appears.
 const [version, bump] = createSignal(0)
 const [hovered, setHovered] = createSignal<number | null>(null)
-const [held, setHeld] = createSignal(false)
+const [heldOn, setHeldOn] = createSignal<object | null>(null)
 
 const DWELL_MS = 400
 
@@ -78,18 +80,19 @@ const [enabled, setEnabled] = createSignal(true)
 
 export { setEnabled as setTooltipsEnabled }
 
-const peeking = () => enabled() && held()
+const peeking = (owner: object) => enabled() && heldOn() === owner
 
 export function useTooltip(command: string | (() => string) | undefined) {
   const id = nextId
   nextId += 1
+  const owner = useRenderer()
   let box: TargetBox | null = null
   const commandId =
     typeof command === 'function' ? command : () => command ?? ''
   const chord = () => chordFor(commandId())
 
   // Registered even with no command: the placement has to know its cells are spoken for.
-  targets.set(id, { box: () => box, command: commandId, id })
+  targets.set(id, { box: () => box, command: commandId, id, owner })
   bump((at) => at + 1)
 
   onCleanup(() => {
@@ -102,24 +105,24 @@ export function useTooltip(command: string | (() => string) | undefined) {
     enter: () => enter(id),
     hovered: () => hovered() === id,
     leave: () => leave(id),
-    lit: () => hovered() === id || (peeking() && chord() !== ''),
+    lit: () => hovered() === id || (peeking(owner) && chord() !== ''),
     ref: (node: TargetBox) => {
       box = node
     },
   }
 }
 
-export function tooltipAnchors(): TooltipAnchor[] {
+export function tooltipAnchors(owner: object): TooltipAnchor[] {
   version()
   if (!enabled()) {
     return []
   }
   const at = resting()
-  const peek = peeking()
+  const peek = peeking(owner)
   const anchors: TooltipAnchor[] = []
 
   for (const target of targets.values()) {
-    if (!peek && target.id !== at) {
+    if (target.owner !== owner || (!peek && target.id !== at)) {
       continue
     }
     const chord = chordFor(target.command())
@@ -144,14 +147,14 @@ export function tooltipAnchors(): TooltipAnchor[] {
 }
 
 // Peek only: a hover chip sits against its own button, so it needs no obstacles.
-export function tooltipObstacles(): TooltipObstacle[] {
+export function tooltipObstacles(owner: object): TooltipObstacle[] {
   version()
-  if (!enabled() || !peeking()) {
+  if (!enabled() || !peeking(owner)) {
     return []
   }
   const boxes: TooltipObstacle[] = []
   for (const target of targets.values()) {
-    const box = target.box()
+    const box = target.owner === owner ? target.box() : null
     if (box) {
       boxes.push({ height: box.height, width: box.width, x: box.x, y: box.y })
     }
@@ -176,6 +179,7 @@ const PEEK_KEYS = new Set([
 
 // useKeys cannot ask for release events; a modifier needs no layout translation.
 export function useTooltipPeek(): void {
+  const owner = useRenderer()
   let hold: ReturnType<typeof setTimeout> | null = null
   let expiry: ReturnType<typeof setTimeout> | null = null
 
@@ -188,7 +192,9 @@ export function useTooltipPeek(): void {
     }
     hold = null
     expiry = null
-    setHeld(false)
+    if (heldOn() === owner) {
+      setHeldOn(null)
+    }
   }
 
   useKeyboard(
@@ -205,12 +211,12 @@ export function useTooltipPeek(): void {
         stop()
         return
       }
-      if (key.repeated || hold || held()) {
+      if (key.repeated || hold || heldOn() === owner) {
         return
       }
       hold = setTimeout(() => {
         hold = null
-        setHeld(true)
+        setHeldOn(owner)
         expiry = setTimeout(stop, MAX_MS)
       }, HOLD_MS)
     },

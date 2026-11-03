@@ -2,7 +2,14 @@ import { describe, expect, test } from 'bun:test'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { launch, press, pressEscape, pressTimes, settle } from './helpers'
+import {
+  launch,
+  press,
+  pressEscape,
+  pressTimes,
+  settle,
+  toggleSidebar,
+} from './helpers'
 import type { Harness } from './helpers'
 import { tempDir } from './temp'
 
@@ -119,8 +126,8 @@ describe('reopening the sidebar', () => {
     await pressTimes(t, 100, (input) => input.pressArrow('down'))
     await settle(t)
 
-    await press(t, (input) => input.pressKey('b', { ctrl: true }))
-    await press(t, (input) => input.pressKey('b', { ctrl: true }))
+    await toggleSidebar(t)
+    await toggleSidebar(t)
     await settle(t, 100)
 
     const rows = t

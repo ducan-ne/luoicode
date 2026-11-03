@@ -104,6 +104,8 @@ interface SearchHit {
 interface EditorPaneProps {
   path: string | null
   content: string
+  readOnly?: boolean
+  smoothScrolling?: boolean
   rootName: string
   branch: string | null
   version: string
@@ -164,6 +166,8 @@ interface EditorPaneProps {
   notice: { name: string; reason: string } | null
   onChange: (text: string) => void
   onCursor: (pos: { line: number; col: number }) => void
+  // Absent where nothing serves a definition: Ctrl+click is then a plain click.
+  onDefinitionClick?: () => void
   onSelection: (lines: { from: number; to: number } | null) => void
   onFocus: () => void
   onVimMode: (mode: VimMode | null) => void
@@ -216,18 +220,6 @@ const reviewColor = (draft: boolean) => (draft ? ui.accent : ui.folder)
 const reviewNoteColor = (draft: boolean) =>
   mixColors(ui.solidBg, draft ? ui.accent : ui.folder, 0.62)
 
-// OpenTUI reports a pane resize nowhere else; `onResize` is protected, overridden in place.
-function afterResize(el: TextareaRenderable, after: () => void) {
-  const host = el as unknown as {
-    onResize: (width: number, height: number) => void
-  }
-  const resize = host.onResize.bind(host)
-  host.onResize = (width: number, height: number) => {
-    resize(width, height)
-    after()
-  }
-}
-
 // A wheel event hitting nothing goes to whatever is focused; only this hook can drop it.
 export function ignoreScrollOutsideBounds(el: TextareaRenderable) {
   const host = el as unknown as { onMouseEvent: (event: MouseEvent) => void }
@@ -254,17 +246,61 @@ const SCROLL_MARGIN = 0
 
 // The renderable takes `scrollMargin` as a constructor option alone, and stops its own
 // scrolling with the last line at the bottom.
-function ownScrolling(el: TextareaRenderable, pastEndOn: () => boolean) {
+// A wheel step is spread over frames: a share of what is left each one, never under a row.
+const SMOOTH_FRAME_MS = 16
+const SMOOTH_SHARE = 3
+
+function ownScrolling(
+  el: TextareaRenderable,
+  pastEndOn: () => boolean,
+  smoothOn: () => boolean
+): () => void {
   const view = el.editorView
   view.setScrollMargin(SCROLL_MARGIN)
   const pastEnd = (offset: number, rows: number, height: number) =>
     offset > Math.max(0, rows - height)
 
-  // `handleScroll` and `onResize` are protected; overrides without the subclass.
+  // `handleScroll` is protected; overridden without the subclass.
   const host = el as unknown as {
     handleScroll: (event: ScrollEvent) => void
-    onResize: (width: number, height: number) => void
   }
+  // A viewport resize clamps the offset to the last screenful, so the past-end one is kept here.
+  let pastEndOffset: number | null = null
+  let target: number | null = null
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  const moveTo = (next: number) => {
+    const port = view.getViewport()
+    const rows = view.getTotalVirtualLineCount()
+    pastEndOffset = pastEnd(next, rows, port.height) ? next : null
+    // `moveCursor`: the Zig view pins the viewport to the caret when it draws, so a
+    // scroll that leaves the caret behind is undone before the frame reaches the screen.
+    view.setViewport(port.offsetX, next, port.width, port.height, true)
+    el.requestRender()
+  }
+
+  const glide = () => {
+    timer = undefined
+    if (target === null || el.isDestroyed) {
+      target = null
+      return
+    }
+    const from = view.getViewport().offsetY
+    const left = target - from
+    if (left === 0) {
+      target = null
+      return
+    }
+    const size = Math.max(1, Math.ceil(Math.abs(left) / SMOOTH_SHARE))
+    moveTo(from + Math.sign(left) * size)
+    // A view that would not move (a clamp the target missed) ends the glide rather than spinning.
+    if (view.getViewport().offsetY === from) {
+      target = null
+      return
+    }
+    timer = setTimeout(glide, SMOOTH_FRAME_MS)
+  }
+
   const handle = host.handleScroll.bind(host)
   host.handleScroll = (event: ScrollEvent) => {
     const { scroll } = event
@@ -277,40 +313,38 @@ function ownScrolling(el: TextareaRenderable, pastEndOn: () => boolean) {
     // A short file would slide away with no scrollbar to say so.
     const floor = Math.max(0, rows - port.height)
     const last = pastEndOn() ? (rows > port.height ? rows - 1 : 0) : floor
+    const from = target ?? port.offsetY
     const next =
       scroll.direction === 'down'
-        ? Math.min(port.offsetY + scroll.delta, last)
-        : Math.max(0, port.offsetY - scroll.delta)
-    if (next === port.offsetY) {
+        ? Math.min(from + scroll.delta, last)
+        : Math.max(0, from - scroll.delta)
+    if (next === from) {
       return
     }
-    // `moveCursor`: the Zig view pins the viewport to the caret when it draws, so a
-    // scroll that leaves the caret behind is undone before the frame reaches the screen.
-    view.setViewport(port.offsetX, next, port.width, port.height, true)
-    el.requestRender()
+    if (!smoothOn()) {
+      return moveTo(next)
+    }
+    target = next
+    if (timer === undefined) {
+      glide()
+    }
   }
 
-  const resize = host.onResize.bind(host)
-  host.onResize = (width: number, height: number) => {
-    const port = view.getViewport()
-    const wanted = port.offsetY
-    const was =
-      pastEndOn() &&
-      pastEnd(wanted, view.getTotalVirtualLineCount(), port.height)
-    resize(width, height)
-    if (!was) {
+  return () => {
+    const wanted = pastEndOffset
+    if (wanted === null || !pastEndOn()) {
       return
     }
-    const next = view.getViewport()
+    const port = view.getViewport()
     // A width change rewrapped: the row that was at the top may no longer exist.
     const offset = Math.min(
       wanted,
       Math.max(0, view.getTotalVirtualLineCount() - 1)
     )
-    if (next.offsetY === offset) {
+    if (port.offsetY === offset) {
       return
     }
-    view.setViewport(next.offsetX, offset, next.width, next.height, true)
+    view.setViewport(port.offsetX, offset, port.width, port.height, true)
     el.requestRender()
   }
 }
@@ -329,13 +363,25 @@ const DOUBLE_CLICK_MS = 400
 const FLASH_MS = 1000
 
 // Runs after the buffer took the click: `setSelection` clears the zero-width mouse selection.
-function selectOnMultiClick(el: TextareaRenderable, after: () => void) {
+function selectOnMultiClick(
+  el: TextareaRenderable,
+  after: () => void,
+  onCtrlClick: (x: number, y: number) => boolean
+) {
   let last = { at: 0, count: 0, x: -1, y: -1 }
   const host = el as unknown as { onMouseEvent: (event: MouseEvent) => void }
   const handle = host.onMouseEvent.bind(host)
   host.onMouseEvent = (event: MouseEvent) => {
     handle(event)
     if (event.type !== 'down') {
+      return
+    }
+    if (
+      event.button === 0 &&
+      event.modifiers.ctrl &&
+      onCtrlClick(event.x, event.y)
+    ) {
+      last = { at: 0, count: 0, x: -1, y: -1 }
       return
     }
     // Vim's visual mode leaves `cell` behind, which makes a drag replace a character more
@@ -381,6 +427,8 @@ const movesCaret = (key: KeyEvent): boolean => {
 }
 
 // The character a key types, or null: backspace arrives as a one-character sequence too.
+const READ_ONLY = 'Read-only: this file is too large to edit in druk'
+
 const typedChar = (key: KeyEvent): string | null => {
   const typed = key.sequence
   if (key.ctrl || key.meta) {
@@ -560,6 +608,7 @@ export function EditorPane(props: EditorPaneProps) {
 
   // The pane's box: the coordinate space the inline notes position in.
   let host: { x: number; y: number; width: number } | undefined
+  let keepPastEnd: (() => void) | undefined
 
   // Null unless something is folded: with no view, a buffer line *is* a file line.
   const [baseFold, setFolded] = createSignal<FoldView | null>(null)
@@ -624,7 +673,17 @@ export function EditorPane(props: EditorPaneProps) {
   const foldsFor = new Map<string, FoldRegion[]>()
   let refolding = false
 
-  const docText = (): string => folded()?.source ?? editor?.plainText ?? ''
+  // `plainText` stops at OpenTUI's getText cap, so a read-only buffer is never read back.
+  const docText = (): string =>
+    props.readOnly
+      ? props.content
+      : (folded()?.source ?? editor?.plainText ?? '')
+
+  // A cap that cuts a code point in two decodes it as U+FFFD.
+  const holdsContent = (): boolean =>
+    editor !== undefined &&
+    editor.lineCount === lineCount() &&
+    props.content.startsWith(editor.plainText.replace(/\uFFFD+$/u, ''))
 
   // Buffer row → file line.
   const realLine = (row: number): number => folded()?.real[row] ?? row
@@ -1726,6 +1785,22 @@ export function EditorPane(props: EditorPaneProps) {
     overlay(row, line, text, 0, end, group, 110)
   }
 
+  // The pane's size hook runs before the same frame lays the textarea out; a microtask after, it has.
+  const paneResized = () => queueMicrotask(textareaResized)
+
+  const textareaResized = () => {
+    if (!editor) {
+      return
+    }
+    keepPastEnd?.()
+    applyLineSigns()
+    syncViewport()
+    forgetLayout()
+    applyWindow(true)
+    // Notes and fold targets position against the pane; zero until the first layout.
+    setWrapKey((key) => key + 1)
+  }
+
   const searchByLine = createMemo(() => {
     const byRow = new Map<number, SearchHit[]>()
     for (const hit of props.search?.hits ?? []) {
@@ -1779,12 +1854,15 @@ export function EditorPane(props: EditorPaneProps) {
       editor.clearAllHighlights()
       appliedLines.clear()
     }
-    const { from, to } = logicalWindow(
+    const window = logicalWindow(
       editor.scrollY,
       editor.height,
       wrapMap(),
       OVERSCAN
     )
+    const { from } = window
+    // OpenTUI throws on a highlight for a row the buffer has not, and a fold shortens it.
+    const to = Math.min(window.to, editor.lineCount - 1)
 
     for (const line of appliedLines) {
       if (line < from || line > to) {
@@ -2004,6 +2082,9 @@ export function EditorPane(props: EditorPaneProps) {
     if (!editor) {
       return ''
     }
+    if (props.readOnly) {
+      return props.content
+    }
     // A gap is open: the buffer holds rows the file has not, so it may not be read back.
     const applied = folded()
     if (applied && applied.spacers.size > 0) {
@@ -2151,6 +2232,10 @@ export function EditorPane(props: EditorPaneProps) {
   const unfoldBeforePaste = (el: TextareaRenderable) => {
     const paste = el.handlePaste.bind(el)
     el.handlePaste = (event: PasteEvent) => {
+      if (props.readOnly) {
+        props.onStatus(READ_ONLY)
+        return
+      }
       releaseFoldForEdit()
       // Bytes, not text: 0x0D never occurs inside a UTF-8 sequence, so this needs no decode.
       event.bytes = withoutCarriageReturns(event.bytes)
@@ -2580,6 +2665,15 @@ export function EditorPane(props: EditorPaneProps) {
       return
     }
     if (props.blocked || !editor || !props.focused) {
+      return
+    }
+    if (
+      props.readOnly &&
+      (!props.vim || vimState.mode === 'insert') &&
+      isEditingKey(key)
+    ) {
+      key.preventDefault()
+      props.onStatus(READ_ONLY)
       return
     }
     // Before anything reads the caret; vim's command keys belong to the second handler.
@@ -3069,6 +3163,8 @@ export function EditorPane(props: EditorPaneProps) {
           flexGrow={1}
           flexDirection="row"
           backgroundColor={ui.bg}
+          // The textarea reports no resize of its own; the pane it fills does.
+          onSizeChange={paneResized}
           onMouseDown={() => props.onFocus()}
           onMouseDrag={(event: MouseEvent) => {
             if (dragging()) {
@@ -3108,23 +3204,42 @@ export function EditorPane(props: EditorPaneProps) {
                 editor = el
                 setEditorEl(el)
                 ignoreScrollOutsideBounds(el)
-                ownScrolling(el, () => props.scrollPastEnd)
-                selectOnMultiClick(el, () => {
-                  scheduleCursorSync()
-                  copySelection()
-                })
+                keepPastEnd = ownScrolling(
+                  el,
+                  () => props.scrollPastEnd,
+                  () => props.smoothScrolling ?? false
+                )
+                selectOnMultiClick(
+                  el,
+                  () => {
+                    scheduleCursorSync()
+                    copySelection()
+                  },
+                  (x, y) => {
+                    if (!props.onDefinitionClick) {
+                      return false
+                    }
+                    // A Ctrl+click starts no selection, and a selection is what moves the caret.
+                    const local = { x: x - el.x, y: y - el.y }
+                    el.editorView.setLocalSelection(
+                      local.x,
+                      local.y,
+                      local.x,
+                      local.y,
+                      undefined,
+                      undefined,
+                      true
+                    )
+                    el.editorView.resetLocalSelection()
+                    syncCursor()
+                    props.onDefinitionClick()
+                    return true
+                  }
+                )
                 // LineNumberRenderable dirties only *itself*; the cached child must hear it too.
                 el.on('line-info-change', () => {
                   gutter?.gutter?.requestRender?.()
                   forgetLayout()
-                  setWrapKey((key) => key + 1)
-                })
-                afterResize(el, () => {
-                  applyLineSigns()
-                  syncViewport()
-                  forgetLayout()
-                  applyWindow(true)
-                  // Notes and fold targets position against the pane; zero until the first layout.
                   setWrapKey((key) => key + 1)
                 })
                 allowSelectionIn(el)
@@ -3159,6 +3274,23 @@ export function EditorPane(props: EditorPaneProps) {
               onContentChange={() => {
                 // A fold rewriting the buffer is the one reported change that records nothing.
                 if (!editor || refolding) {
+                  return
+                }
+                // What slipped past the key guard (a vim command, a cut) is put back.
+                if (props.readOnly) {
+                  // The event lands after setText returns, so a revert must not answer its own.
+                  if (holdsContent()) {
+                    return
+                  }
+                  const at = editor.cursorOffset
+                  refolding = true
+                  try {
+                    keepingView(() => editor!.setText(props.content))
+                    editor.cursorOffset = Math.min(at, props.content.length)
+                  } finally {
+                    refolding = false
+                  }
+                  props.onStatus(READ_ONLY)
                   return
                 }
                 const content = syncDocument()

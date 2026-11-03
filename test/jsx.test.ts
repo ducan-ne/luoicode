@@ -19,9 +19,9 @@ describe('jsx', () => {
   test('tag names are tags, not plain text', async () => {
     const group = await painted(SOURCE, 'typescriptreact')
 
-    expect(group('tag')).toContain('<section')
-    expect(group('tag')).toContain('<hr')
-    expect(group('tag')).toContain('</section>')
+    expect(group('tag')).toContain('section')
+    expect(group('tag')).toContain('hr')
+    expect(group('tag')).toContain('Header.Title')
   })
 
   test('attributes read as attributes', async () => {
@@ -51,7 +51,7 @@ describe('jsx', () => {
   test('jsx applies to .jsx as well as .tsx', async () => {
     const group = await painted(SOURCE, 'javascriptreact')
 
-    expect(group('tag')).toContain('<section')
+    expect(group('tag')).toContain('section')
     expect(group('attribute')).toContain('className')
   })
 })

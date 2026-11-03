@@ -179,3 +179,23 @@ export const SEVERITY_RANK: Record<ProblemSeverity, number> = {
   info: 2,
   warning: 1,
 }
+
+export function problemMarks(
+  problems: readonly Problem[] | undefined
+): Map<number, ProblemMark> {
+  const lines = new Map<number, ProblemMark>()
+  for (const problem of problems ?? []) {
+    const held = lines.get(problem.line)
+    if (
+      !held ||
+      SEVERITY_RANK[problem.severity] < SEVERITY_RANK[held.severity]
+    ) {
+      lines.set(problem.line, {
+        message: problem.message,
+        related: problem.related,
+        severity: problem.severity,
+      })
+    }
+  }
+  return lines
+}

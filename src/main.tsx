@@ -1,8 +1,9 @@
 import { render } from '@opentui/solid'
 
+import { RENDERER_OPTIONS } from './app/rendererOptions'
 import { Root } from './app/Root'
 import { releaseAssetRoot } from './core/assets'
-import type { Target } from './core/cli'
+import type { LaunchMode, Target } from './core/cli'
 import {
   loadConfig,
   loadProjectConfig,
@@ -11,10 +12,9 @@ import {
 } from './core/config'
 import { divertWarnings } from './core/warnings'
 import { loadExtensions } from './extensions'
-import { highlightClient } from './languages/highlight'
 import { setTheme } from './themes'
 
-export async function main(target: Target, diffs = false): Promise<void> {
+export async function main(target: Target, mode?: LaunchMode): Promise<void> {
   // The staged root existed only for @opentui/core's own import; later lookups use the bundle.
   releaseAssetRoot()
 
@@ -31,9 +31,6 @@ export async function main(target: Target, diffs = false): Promise<void> {
   const project = loadProjectConfig(rootDir)
   setTheme(resolveConfig(config, project).theme)
 
-  // Kicked off in parallel: the worker spawn and wasm compile are the first highlight's long pole.
-  void highlightClient()
-
   await render(
     () => (
       <Root
@@ -41,27 +38,12 @@ export async function main(target: Target, diffs = false): Promise<void> {
         openFile={openFile}
         openLine={target.line}
         openCol={target.col}
-        diffs={diffs}
+        mode={mode}
         initialConfig={config}
         initialProject={project}
         reloadConfig={loadConfig}
       />
     ),
-    {
-      // Without it the terminal never hands drags over, and paints its own selection.
-      enableMouseMovement: true,
-      // App handles Ctrl+C: OpenTUI's own exit would bypass the unsaved-buffer prompt.
-      exitOnCtrlC: false,
-      targetFps: 30,
-      // events + allKeysAsEscapes make a held Ctrl visible to the peek; reportText carries IME.
-      useKittyKeyboard: {
-        allKeysAsEscapes: true,
-        alternateKeys: true,
-        disambiguate: true,
-        events: true,
-        reportText: true,
-      },
-      useMouse: true,
-    }
+    RENDERER_OPTIONS
   )
 }

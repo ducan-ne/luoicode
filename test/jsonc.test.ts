@@ -38,7 +38,7 @@ describe('painting jsonc', () => {
             segment.styleId === style.getStyleId('comment')
         )
         .map((segment) =>
-          SAMPLE.split('\n')[line]?.slice(segment.start, segment.end)
+          SAMPLE.split('\n')[line]?.slice(segment.start, segment.end).trim()
         )
     expect(commented(1)).toEqual(['// a line comment'])
     expect(commented(2)).toEqual(['/* and a block one */'])

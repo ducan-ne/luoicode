@@ -18,6 +18,7 @@ import type { PromptHandlers, PromptState } from './prompts'
 import type { PullRequestPage } from './pullRequest'
 import type { Review } from './review'
 import type { Settings } from './settings'
+import type { ViewPanes } from './shared'
 import type { Status } from './status'
 import type { Tree } from './tree'
 import type { WorkingChanges } from './workingChanges'
@@ -39,6 +40,7 @@ export interface AppContext {
   market: Market
   extensions: ExtensionsPanel
   review: Review
+  rexPanes: ViewPanes
   branches: Branches
   commitView: CommitView
   commitGraph: CommitGraph

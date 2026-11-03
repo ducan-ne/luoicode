@@ -1,93 +1,45 @@
 import '../core/assets'
-import {
-  getTreeSitterClient,
-  pathToFiletype,
-  resolveRenderLib,
-  SyntaxStyle,
-  TextAttributes,
-} from '@opentui/core'
+import { ResourceContext, SyntaxStyle, TextAttributes } from '@opentui/core'
 import type {
+  NativeResourceOwner,
   RGBA,
   StyleDefinition,
   StyleDefinitionInput,
   TreeSitterClient,
 } from '@opentui/core'
+import {
+  isSupportedLanguage,
+  LiveTokenizer,
+  tokenNames,
+} from '@pierre/highlights'
 
 import { mixColors, paintedTheme, syntaxTheme, ui } from '../themes'
 import type { ThemeName } from '../themes'
-import {
-  filetypeForName,
-  languageFor,
-  languageGeneration,
-  vendoredLanguages,
-} from './index'
-import type { Language } from './index'
+import { filetypeForName, languageFor } from './index'
 
 export { mixColors } from '../themes'
 
 const INDENT_GUIDE = 'indent.guide'
 
-let clientDead = false
-let initPromise: Promise<TreeSitterClient | null> | null = null
-
-const PARSE_TIMEOUT_MS = 15_000
-const PARSE_STRIKE_LIMIT = 3
-let parseStrikes = 0
-let parseTimeoutMs = PARSE_TIMEOUT_MS
-
-export function setParseTimeoutForTests(ms: number): void {
-  parseTimeoutMs = ms
-  parseStrikes = 0
-  clientDead = false
-}
-
-type HighlightResult = Awaited<ReturnType<TreeSitterClient['highlightOnce']>>
-
-// The worker can pend forever: a stuck parser posts nothing, a dispatcher throw has no id (#82).
-async function highlightOnceGuarded(
-  client: TreeSitterClient,
-  content: string,
-  filetype: string
-): Promise<HighlightResult | null> {
-  const { promise: timedOut, resolve: giveUp } = Promise.withResolvers<null>()
-  const timer = setTimeout(() => giveUp(null), parseTimeoutMs)
-  timer.unref?.()
-  try {
-    const result = await Promise.race([
-      client.highlightOnce(content, filetype),
-      timedOut,
-    ])
-    if (result === null) {
-      parseStrikes += 1
-      if (parseStrikes >= PARSE_STRIKE_LIMIT) {
-        clientDead = true
-      }
-      return null
-    }
-    parseStrikes = 0
-    return result
-  } finally {
-    clearTimeout(timer)
-  }
-}
 let syntaxStyle: SyntaxStyle | null = null
 let styleFor: ThemeName | null = null
+let styleOwner: NativeResourceOwner | null = null
 
-let registeredGeneration = -1
-
-function registerParsers(client: TreeSitterClient): void {
-  registeredGeneration = languageGeneration()
-  for (const lang of vendoredLanguages()) {
-    try {
-      client.addFiletypeParser({
-        filetype: lang.id,
-        queries: { highlights: [lang.query!] },
-        wasm: lang.wasm!,
-      })
-    } catch {
-      // the language stays unhighlighted
-    }
+// A style is bound to one native context: the renderer's scene, or one of our own without a renderer.
+export function setStyleOwner(owner: NativeResourceOwner): void {
+  if (owner !== styleOwner) {
+    styleOwner = owner
+    invalidateSyntaxStyle()
   }
+}
+
+const ownerOfStyles = (): NativeResourceOwner => {
+  if (!styleOwner || styleOwner.resourceContext.disposed) {
+    setStyleOwner(
+      new ResourceContext({ objectCapacity: 64, renderCellsMax: 1 })
+    )
+  }
+  return styleOwner!
 }
 
 // Cleared with the style table: ids are only valid for the instance they came from.
@@ -140,6 +92,7 @@ function markdownGroups(): Record<string, StyleDefinitionInput> {
 }
 
 export function getSyntaxStyle(): SyntaxStyle {
+  ownerOfStyles()
   const theme = paintedTheme()
   if (!syntaxStyle || styleFor !== theme) {
     styleFor = theme
@@ -147,44 +100,47 @@ export function getSyntaxStyle(): SyntaxStyle {
     styleById = null
     definitionById = null
     overlaidIds.clear()
-    syntaxStyle = SyntaxStyle.fromStyles({
-      ...markdownGroups(),
-      ...syntaxTheme,
-      [INDENT_GUIDE]: { bg: ui.indentGuide },
-      // Background only, no underline: OpenTUI's underline takes the text's own colour.
-      'druk.problem.error': { bg: mixColors(ui.solidBg, ui.error, 0.16) },
-      'druk.problem.hint': { bg: mixColors(ui.solidBg, ui.dim, 0.1) },
-      'druk.problem.info': { bg: mixColors(ui.solidBg, ui.dim, 0.1) },
-      'druk.problem.unnecessary': { fg: mixColors(ui.solidBg, ui.text, 0.4) },
-      'druk.problem.warning': { bg: mixColors(ui.solidBg, ui.dirty, 0.13) },
-      [CONFLICT_GROUPS.ours]: {
-        bg: mixColors(ui.solidBg, ui.gitDeleted, 0.14),
+    syntaxStyle = SyntaxStyle.fromStyles(
+      {
+        ...markdownGroups(),
+        ...syntaxTheme,
+        [INDENT_GUIDE]: { bg: ui.indentGuide },
+        // Background only, no underline: OpenTUI's underline takes the text's own colour.
+        'druk.problem.error': { bg: mixColors(ui.solidBg, ui.error, 0.16) },
+        'druk.problem.hint': { bg: mixColors(ui.solidBg, ui.dim, 0.1) },
+        'druk.problem.info': { bg: mixColors(ui.solidBg, ui.dim, 0.1) },
+        'druk.problem.unnecessary': { fg: mixColors(ui.solidBg, ui.text, 0.4) },
+        'druk.problem.warning': { bg: mixColors(ui.solidBg, ui.dirty, 0.13) },
+        [CONFLICT_GROUPS.ours]: {
+          bg: mixColors(ui.solidBg, ui.gitDeleted, 0.14),
+        },
+        [CONFLICT_GROUPS.theirs]: {
+          bg: mixColors(ui.solidBg, ui.gitAdded, 0.14),
+        },
+        [CONFLICT_GROUPS.marker]: {
+          bg: mixColors(ui.solidBg, ui.dirty, 0.18),
+          bold: true,
+          fg: ui.dirty,
+        },
+        [FLASH_GROUP]: { bg: mixColors(ui.solidBg, ui.accent, 0.22) },
+        [SEARCH_GROUPS.match]: { bg: mixColors(ui.solidBg, ui.dirty, 0.22) },
+        [SEARCH_GROUPS.current]: { bg: mixColors(ui.solidBg, ui.dirty, 0.5) },
+        [DIFF_GROUPS.added]: {
+          bg: mixColors(ui.solidBg, ui.gitAdded, 0.14),
+          fg: ui.gitAdded,
+        },
+        [DIFF_GROUPS.removed]: {
+          bg: mixColors(ui.solidBg, ui.gitDeleted, 0.14),
+          fg: ui.gitDeleted,
+        },
+        [DIFF_GROUPS.hunk]: {
+          bg: mixColors(ui.solidBg, ui.accent, 0.12),
+          fg: ui.accent,
+        },
+        [DIFF_GROUPS.meta]: { bold: true, fg: ui.dim },
       },
-      [CONFLICT_GROUPS.theirs]: {
-        bg: mixColors(ui.solidBg, ui.gitAdded, 0.14),
-      },
-      [CONFLICT_GROUPS.marker]: {
-        bg: mixColors(ui.solidBg, ui.dirty, 0.18),
-        bold: true,
-        fg: ui.dirty,
-      },
-      [FLASH_GROUP]: { bg: mixColors(ui.solidBg, ui.accent, 0.22) },
-      [SEARCH_GROUPS.match]: { bg: mixColors(ui.solidBg, ui.dirty, 0.22) },
-      [SEARCH_GROUPS.current]: { bg: mixColors(ui.solidBg, ui.dirty, 0.5) },
-      [DIFF_GROUPS.added]: {
-        bg: mixColors(ui.solidBg, ui.gitAdded, 0.14),
-        fg: ui.gitAdded,
-      },
-      [DIFF_GROUPS.removed]: {
-        bg: mixColors(ui.solidBg, ui.gitDeleted, 0.14),
-        fg: ui.gitDeleted,
-      },
-      [DIFF_GROUPS.hunk]: {
-        bg: mixColors(ui.solidBg, ui.accent, 0.12),
-        fg: ui.accent,
-      },
-      [DIFF_GROUPS.meta]: { bold: true, fg: ui.dim },
-    })
+      ownerOfStyles()
+    )
     registerStruckThrough(syntaxStyle, DEPRECATED_GROUP)
   }
   return syntaxStyle
@@ -204,12 +160,12 @@ function struckThroughId(
   fg: RGBA | null
 ): number | null {
   try {
-    return resolveRenderLib().syntaxStyleRegister(
-      style.ptr,
+    const owner = ownerOfStyles().resourceContext
+    return owner.renderLib.contextSyntaxStyleRegister(
+      owner.context,
+      style._getSceneHandle(owner),
       name,
-      fg,
-      null,
-      TextAttributes.STRIKETHROUGH
+      { attributes: TextAttributes.STRIKETHROUGH, bg: null, fg }
     )
   } catch {
     return null
@@ -297,65 +253,36 @@ export function styleForId(id: number): StyleDefinitionInput | undefined {
   return styleById.get(id)
 }
 
-// Registry before OpenTUI: an extension's claim on a shared name is what runs its patterns.
 export function filetypeForPath(path: string): string | undefined {
   // Both separators: druk ships for Windows.
-  const name = path.slice(
-    Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1
+  return filetypeForName(
+    path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
   )
-  return filetypeForName(name) ?? pathToFiletype(path) ?? undefined
-}
-
-// Only the current attempt may drop the cache: a later one is already someone else's client.
-function forgetClient(attempt: Promise<TreeSitterClient | null> | null): void {
-  if (attempt && initPromise === attempt) {
-    initPromise = null
-    registeredGeneration = -1
-  }
-}
-
-export async function highlightClient(): Promise<TreeSitterClient | null> {
-  if (clientDead) {
-    return null
-  }
-  if (!initPromise) {
-    let attempt: Promise<TreeSitterClient | null> | null = null
-    attempt = (async () => {
-      try {
-        const c = getTreeSitterClient()
-        await c.initialize()
-        registerParsers(c)
-        // The last renderer destroyed takes the shared client with it, rejecting whatever
-        // was in flight; a cached promise would hand the dead worker to every later parse.
-        c.onDestroy(() => {
-          forgetClient(attempt)
-          parseStrikes = 0
-        })
-        return c
-      } catch {
-        // An init a destroy cut short is not a broken toolchain: let the next parse try again.
-        forgetClient(attempt)
-        parseStrikes += 1
-        if (parseStrikes >= PARSE_STRIKE_LIMIT) {
-          clientDead = true
-        }
-        return null
-      }
-    })()
-    initPromise = attempt
-  }
-  const client = await initPromise
-  // Here rather than in `registerLanguage`: the client may not exist yet when extensions load.
-  if (client && registeredGeneration !== languageGeneration()) {
-    registerParsers(client)
-  }
-  return client
 }
 
 const FALLBACK_GROUP: Record<string, string> = {
   attribute: 'property',
   constructor: 'function',
   namespace: 'type',
+}
+
+// The renderables ask the native table by name, which walks no dots.
+function registeredGroup(group: string): string {
+  const ss = getSyntaxStyle()
+  for (
+    let g = group;
+    g.length > 0;
+    g = g.slice(0, Math.max(0, g.lastIndexOf('.')))
+  ) {
+    if (ss.getStyle(g)) {
+      return g
+    }
+    if (!g.includes('.')) {
+      const alias = FALLBACK_GROUP[g]
+      return alias && ss.getStyle(alias) ? alias : group
+    }
+  }
+  return group
 }
 
 // `getStyle`, not `getStyleId`: the native table invents an id for any name it is asked about.
@@ -439,91 +366,6 @@ function indentGuides(content: string, tabSize: number): RawHighlight[] {
     offset += line.length + 1
   }
   return guides
-}
-
-function highlightWithPatterns(
-  content: string,
-  patterns: NonNullable<Language['patterns']>
-) {
-  const out: RawHighlight[] = []
-  for (const { group, re } of patterns) {
-    for (const match of content.matchAll(re)) {
-      if (match.index !== undefined) {
-        out.push([match.index, match.index + match[0].length, group])
-      }
-    }
-  }
-  return out
-}
-
-// Comment/string captures alone mask the overlay; a per-match scan costs 100ms a keystroke.
-function outsideProse(
-  content: string,
-  overlay: RawHighlight[],
-  claimed: readonly (readonly [number, number, string, ...unknown[]])[]
-): RawHighlight[] {
-  if (overlay.length === 0) {
-    return overlay
-  }
-  const prose = new Uint8Array(content.length)
-  for (const [start, end, group] of claimed) {
-    if (group.startsWith('comment') || group.startsWith('string')) {
-      prose.fill(1, start, end)
-    }
-  }
-  return overlay.filter(([start, end]) =>
-    prose.subarray(start, end).every((c) => c === 0)
-  )
-}
-
-const INJECTION = 'injection.'
-
-type RawCapture = readonly [number, number, string, ...unknown[]]
-
-// One level deep: injected parses drop their own injections, or a self-injecting grammar recurses.
-async function resolveInjections(
-  client: TreeSitterClient,
-  content: string,
-  captures: readonly RawCapture[]
-): Promise<RawCapture[]> {
-  const kept: RawCapture[] = []
-  const spans: { start: number; end: number; filetype: string }[] = []
-  for (const capture of captures) {
-    const [start, end, group] = capture
-    if (!group.startsWith(INJECTION)) {
-      kept.push(capture)
-      continue
-    }
-    const filetype = group.slice(INJECTION.length)
-    // The worker must never be asked for a grammar it was not told about.
-    const lang = languageFor(filetype)
-    if (lang && (lang.bundled || (lang.wasm && lang.query))) {
-      spans.push({ end, filetype, start })
-    }
-  }
-  if (spans.length === 0) {
-    return kept
-  }
-  const injected = await Promise.all(
-    spans.map(async (span) => {
-      try {
-        const res = await highlightOnceGuarded(
-          client,
-          content.slice(span.start, span.end),
-          span.filetype
-        )
-        return (res?.highlights ?? [])
-          .filter((h) => !h[2].startsWith(INJECTION))
-          .map(
-            (h) => [h[0] + span.start, h[1] + span.start, h[2]] as RawCapture
-          )
-      } catch {
-        return []
-      }
-    })
-  )
-  // After outer captures: an injected capture of equal specificity must win the shared characters.
-  return [...kept, ...injected.flat()]
 }
 
 export const STALE = Symbol('stale')
@@ -637,12 +479,88 @@ function storeParse(
   }
 }
 
-export async function computeHighlights(
+export function lexerFor(filetype: string | undefined): string | null {
+  if (!filetype) {
+    return null
+  }
+  const own = languageFor(filetype)?.lexer
+  if (own) {
+    return own
+  }
+  // A markdown fence names any language; pierre carries lexers druk opens no file in.
+  return isSupportedLanguage(filetype) ? filetype : null
+}
+
+// Pierre's names where druk's themes say them otherwise; null is a token nothing paints.
+const PIERRE_GROUP: Record<string, string | null> = {
+  background: null,
+  emphasis: 'markup.italic',
+  'emphasis.strong': 'markup.strong',
+  foreground: null,
+  link_text: 'markup.link.label',
+  link_uri: 'markup.link.url',
+  none: null,
+  predictive: null,
+  primary: null,
+  'punctuation.list_marker': 'markup.list',
+  'punctuation.markup': 'markup.quote',
+  'text.jsx': null,
+  'text.literal': 'markup.raw',
+  title: 'markup.heading',
+}
+
+const GROUPS = tokenNames.map((name) =>
+  name in PIERRE_GROUP ? PIERRE_GROUP[name]! : name
+)
+
+// Theme options are required, and druk paints from the names rather than pierre's colours.
+const NO_THEME = { appearance: 'dark', name: 'druk', style: {} }
+
+// `packed24` records are `id << 24 | end`.
+const PACKED_ID = 2 ** 24
+
+function tokenize(
+  content: string,
+  lexer: string,
+  starts: number[]
+): RawHighlight[] {
+  const live = new LiveTokenizer({
+    code: content,
+    lang: lexer,
+    theme: NO_THEME,
+  } as ConstructorParameters<typeof LiveTokenizer>[0])
+  try {
+    live.flush()
+    const out: RawHighlight[] = []
+    for (let line = 0; line < live.lineCount; line += 1) {
+      const base = starts[line] ?? content.length
+      const { data, format } = live.getLineRecords(line)
+      const step = format === 'packed24' ? 1 : 2
+      let from = 0
+      for (let at = 0; at < data.length; at += step) {
+        const [end, id] =
+          format === 'packed24'
+            ? [data[at]! % PACKED_ID, Math.floor(data[at]! / PACKED_ID)]
+            : [data[at]!, data[at + 1]!]
+        const group = GROUPS[id]
+        if (group && end > from) {
+          out.push([base + from, base + end, group])
+        }
+        from = end
+      }
+    }
+    return out
+  } finally {
+    live.dispose()
+  }
+}
+
+export function computeHighlights(
   content: string,
   filetype: string | undefined,
   tabSize = 2,
   isStale?: () => boolean
-): Promise<Highlighted | typeof STALE> {
+): Highlighted | typeof STALE {
   // The probe outranks the cache: a caller that knows the text moved on was promised STALE.
   if (isStale?.()) {
     return STALE
@@ -651,46 +569,67 @@ export async function computeHighlights(
   if (cached) {
     return cached
   }
-
-  const guides = indentGuides(content, tabSize)
-  const lang = filetype ? languageFor(filetype) : undefined
-  const overlay = lang?.patterns
-    ? highlightWithPatterns(content, lang.patterns)
-    : []
-  // Patterns and no grammar: asking the worker anyway hangs its query engine (tree-sitter-yaml).
-  if (lang?.patterns && !lang.wasm && !lang.bundled) {
-    const parsed = prepare(content, [...overlay, ...guides])
-    storeParse(content, filetype, tabSize, parsed)
-    return parsed
-  }
-
-  const client = filetype ? await highlightClient() : null
-  if (!client) {
-    return prepare(content, [...overlay, ...guides])
-  }
-  try {
-    const res = await highlightOnceGuarded(client, content, filetype!)
-    if (res === null) {
-      return prepare(content, [...overlay, ...guides])
-    }
-    if (isStale?.()) {
-      return STALE
-    }
-    const hl = await resolveInjections(client, content, res.highlights ?? [])
-    if (isStale?.()) {
-      return STALE
-    }
-    const parsed = prepare(content, [
-      ...hl,
-      ...outsideProse(content, overlay, hl),
-      ...guides,
-    ])
-    storeParse(content, filetype, tabSize, parsed)
-    return parsed
-  } catch {
-    return prepare(content, [...overlay, ...guides])
-  }
+  const lexer = lexerFor(filetype)
+  const tokens = lexer ? tokenize(content, lexer, lineStarts(content)) : []
+  const parsed = prepare(content, [
+    ...tokens,
+    ...indentGuides(content, tabSize),
+  ])
+  storeParse(content, filetype, tabSize, parsed)
+  return parsed
 }
+
+// Pierre keeps a delimiter inside its token; the rendered view hides it as tree-sitter's conceal did.
+const CONCEALED: Record<string, RegExp> = {
+  'markup.italic': /^([*_])[\s\S]*\1$/u,
+  'markup.raw': /^(`+)[^`][\s\S]*?\1$/u,
+  'markup.strong': /^(\*\*|__)[\s\S]*\1$/u,
+}
+
+function concealDelimiters(content: string, tokens: RawHighlight[]) {
+  const out: (RawHighlight | readonly [number, number, string, object])[] = []
+  for (const token of tokens) {
+    const [start, end, group] = token
+    const delimiter = CONCEALED[group]?.exec(content.slice(start, end))?.[1]
+    if (delimiter) {
+      const width = delimiter.length
+      out.push(
+        [start, start + width, 'conceal', { conceal: '' }],
+        [start + width, end - width, group],
+        [end - width, end, 'conceal', { conceal: '' }]
+      )
+    } else if (
+      group === 'punctuation.bracket' &&
+      /^[[\]()]+$/u.test(content.slice(start, end))
+    ) {
+      out.push([start, end, 'conceal', { conceal: '' }])
+    } else {
+      out.push(token)
+    }
+  }
+  return out
+}
+
+// OpenTUI's `<code>` and `<markdown>` ask a tree-sitter client; this one answers with pierre.
+const pierreClient = {
+  highlightOnce(content: string, filetype: string) {
+    const lexer = lexerFor(filetype)
+    if (!lexer) {
+      return { highlights: [] }
+    }
+    const tokens = tokenize(content, lexer, lineStarts(content)).map(
+      ([start, end, group]) => [start, end, registeredGroup(group)] as const
+    )
+    return {
+      highlights:
+        filetype === 'markdown' ? concealDelimiters(content, tokens) : tokens,
+    }
+  },
+}
+
+// The renderables type the prop as the whole client class; they call `highlightOnce` alone.
+export const highlightClient = (): TreeSitterClient =>
+  pierreClient as unknown as TreeSitterClient
 
 // Inclusive range; segments are in per-line coordinates.
 export function segmentsIn(

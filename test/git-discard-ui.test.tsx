@@ -137,7 +137,7 @@ test('palette discard refuses comparison mode', async () => {
 
 test('a stale confirmation changes neither the dirty buffer nor disk', async () => {
   const dir = repo()
-  const t = await launch(dir, { autoSaveOnBlur: false })
+  const t = await launch(dir, { autoSave: 'off' })
   await openFile(t, 'a.ts')
   await press(t, (input) => input.typeText('unsaved '))
   await runCommand(t, 'Source control')

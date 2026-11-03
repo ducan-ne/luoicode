@@ -27,16 +27,15 @@ function total(rows: Row[]) {
 `
 
 async function captured(source: string) {
-  const client = await highlightClient()
-  if (!client) {
-    throw new Error('tree-sitter client unavailable')
-  }
-  const result = await client.highlightOnce(source, 'typescriptreact')
+  const result = await highlightClient().highlightOnce(
+    source,
+    'typescriptreact'
+  )
   const byGroup = new Map<string, string[]>()
   for (const [start, end, group] of result.highlights ?? []) {
     byGroup.set(group, [
       ...(byGroup.get(group) ?? []),
-      source.slice(start, end),
+      source.slice(start, end).trim(),
     ])
   }
   return (group: string) => byGroup.get(group) ?? []
@@ -54,8 +53,8 @@ function paintedAs(
     }
     return segmentsIn(parsed, 0, WHOLE).some(
       (segment) =>
-        lines[segment.line]?.slice(segment.start, segment.end) === text &&
-        segment.styleId === wanted
+        lines[segment.line]?.slice(segment.start, segment.end).trim() ===
+          text && segment.styleId === wanted
     )
   }
 }
@@ -70,15 +69,14 @@ describe('tsx highlighting', () => {
       )
     ).toBe(true)
     expect(group('variable')).toContain('props')
-    expect(group('variable.member')).toContain('className')
-    expect(group('namespace')).toContain('React')
+    expect(group('variable.parameter')).toContain('rows')
+    expect(group('type')).toContain('React')
     expect(group('function')).toContain('cn')
     expect(group('function')).toContain('total')
-    expect(group('function')).toContain('TableRow')
-    expect(group('attribute')).toContain('data-slot')
-    expect(group('attribute')).toContain('className')
-    expect(group('tag')).toContain('tr')
-    expect(group('tag.delimiter')).toContain('/>')
+    expect(group('attribute.jsx')).toContain('data-slot')
+    expect(group('attribute.jsx')).toContain('className')
+    expect(group('tag.jsx')).toContain('tr')
+    expect(group('punctuation.bracket.jsx')).toContain('/>')
     expect(group('operator')).toContain('=>')
     expect(group('operator')).toContain('...')
   })
@@ -88,8 +86,8 @@ describe('tsx highlighting', () => {
     const painted = paintedAs(SOURCE, parsed)
 
     expect(painted('total', 'function')).toBe(true)
-    expect(painted('React', 'namespace')).toBe(true)
-    expect(painted('<tr', 'tag')).toBe(true)
+    expect(painted('React', 'type')).toBe(true)
+    expect(painted('tr', 'tag')).toBe(true)
     expect(painted('data-slot', 'attribute')).toBe(true)
   })
 
@@ -99,15 +97,10 @@ describe('tsx highlighting', () => {
     const parsed = await parseHighlights(source, 'typescriptreact')
     const painted = paintedAs(source, parsed)
 
-    expect(painted('<Slider', 'tag')).toBe(true)
-    expect(painted('Root>', 'tag')).toBe(true)
-    expect(painted('</Slider', 'tag')).toBe(true)
-    expect(painted('<Radix', 'tag')).toBe(true)
-    expect(painted('Slider', 'tag')).toBe(true)
-    expect(painted('Thumb', 'tag')).toBe(true)
+    expect(painted('Slider.Root', 'tag')).toBe(true)
+    expect(painted('Radix.Slider.Thumb', 'tag')).toBe(true)
   })
 
-  // `.ts` uses the vendored tsx grammar: the bundled query gates captures behind `#lua-match?`.
   test('a plain .ts identifier paints as a variable, not a constant', async () => {
     const source = 'const title = other\n'
     const parsed = await parseHighlights(source, 'typescript')

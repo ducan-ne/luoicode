@@ -1,12 +1,16 @@
 import { createSignal } from 'solid-js'
 
 import type { KeyScope } from '../ui/keys'
-import { forgetScroll } from '../ui/list'
 import type { SidebarView } from '../ui/SidebarTabs'
 import type { Tree } from './tree'
 import type { Focus } from './types'
 
-export function createPanes(tree: Tree, initialSidebar: boolean) {
+// `forgetScroll` is the view's own: a side pane's sidebar keeps no main-view offsets.
+export function createPanes(
+  tree: Tree,
+  initialSidebar: boolean,
+  forgetScroll: () => void
+) {
   const [sidebar, setSidebar] = createSignal(initialSidebar)
   const [focus, setFocus] = createSignal<Focus>(
     initialSidebar ? 'tree' : 'editor'

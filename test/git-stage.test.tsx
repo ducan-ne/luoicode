@@ -16,7 +16,7 @@ const git = (dir: string, ...args: string[]) => {
 }
 
 const porcelain = (dir: string) =>
-  Bun.spawnSync(['git', 'status', '--porcelain'], {
+  Bun.spawnSync(['git', '--no-optional-locks', 'status', '--porcelain'], {
     cwd: dir,
   }).stdout.toString()
 
@@ -149,7 +149,8 @@ test('with something staged, c commits exactly that and skips the file picker', 
   expect(frame(t)).not.toContain('Commit — ')
   await press(t, (i) => i.typeText('staged only'))
   await press(t, (i) => i.pressEnter())
-  await until(t, () => porcelain(dir).startsWith('?? c.ts'))
+  await untilFrame(t, '] staged only')
+  expect(porcelain(dir)).toStartWith('?? c.ts')
 
   const log = Bun.spawnSync(
     ['git', 'log', '-1', '--name-only', '--format=%s'],

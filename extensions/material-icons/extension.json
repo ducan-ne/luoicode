@@ -1,13 +1,19 @@
 {
   "id": "material-icons",
   "name": "Material icons",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "The Material Icon Theme (PKief) — every file and folder association and its colour, drawn with Material Design Icons. Needs a patched Nerd Font.",
   "icons": [
     {
       "id": "material",
       "name": "Material",
       "patchedFont": true,
+      "views": {
+        "files": { "glyph": "\uEAF0" },
+        "git": { "glyph": "\uEA68" },
+        "review": { "glyph": "\uEAC7" },
+        "extensions": { "glyph": "\uEAE6" }
+      },
       "file": {
         "glyph": "\uDB82\uDDEE",
         "color": "#42a5f5"

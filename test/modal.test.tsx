@@ -86,14 +86,14 @@ describe('wrapText', () => {
 describe('an open modal', () => {
   test('dims what is behind it without hiding it', async () => {
     const t = await launch(fixture(PROJECT), {}, { height: 30, width: 100 })
-    const before = fgOf(t, 'EXPLORER')
+    const before = fgOf(t, 'DRUK-')
     expect(before).not.toBe('')
 
     await openPalette(t)
     await settle(t)
-    const behind = fgOf(t, 'EXPLORER')
+    const behind = fgOf(t, 'DRUK-')
 
-    expect(t.captureCharFrame()).toContain('EXPLORER')
+    expect(t.captureCharFrame()).toContain('DRUK-')
     expect(behind).not.toBe(before)
     expect(Number.parseInt(behind, 16)).toBeLessThan(
       Number.parseInt(before, 16)
@@ -118,12 +118,13 @@ describe('an open modal', () => {
     const narrow = await launch(fixture(PROJECT), {}, { height: 30, width: 80 })
     await openPalette(narrow)
     await settle(narrow)
+    const width = (t: Harness) => bordered(t)[0]!.trim().length
+    const narrowWidth = width(narrow)
 
     const wide = await launch(fixture(PROJECT), {}, { height: 30, width: 160 })
     await openPalette(wide)
     await settle(wide)
 
-    const width = (t: Harness) => bordered(t)[0]!.trim().length
-    expect(width(wide)).toBeGreaterThan(width(narrow))
+    expect(width(wide)).toBeGreaterThan(narrowWidth)
   })
 })

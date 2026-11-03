@@ -1,5 +1,5 @@
 import { TextAttributes } from '@opentui/core'
-import { useTerminalDimensions } from '@opentui/solid'
+import { useRenderer, useTerminalDimensions } from '@opentui/solid'
 import { createMemo, For } from 'solid-js'
 
 import { ui } from '../themes'
@@ -9,9 +9,10 @@ import { placeTooltips } from './tooltipLayout'
 // Siblings, not one full-screen box: a renderable claims its hit-grid cells and would eat every click.
 export function TooltipLayer() {
   const dimensions = useTerminalDimensions()
+  const owner = useRenderer()
 
   const placed = createMemo(() =>
-    placeTooltips(tooltipAnchors(), dimensions(), tooltipObstacles())
+    placeTooltips(tooltipAnchors(owner), dimensions(), tooltipObstacles(owner))
   )
 
   return (

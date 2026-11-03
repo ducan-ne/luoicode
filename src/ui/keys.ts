@@ -21,7 +21,7 @@ export const KEYS: KeyInfo[] = [
     hint: { key: 'F1', label: 'commands', pane: 'all', rank: 0 },
     ids: ['palette'],
     // Ctrl+Shift+P reaches only kitty-protocol terminals; F1 works everywhere.
-    key: `F1 · Ctrl+${ALT}+P`,
+    key: `F1 · Ctrl+Shift+P`,
     label: 'Command palette (+ themes)',
     section: 'General',
     welcome: { key: 'F1', label: 'Run any command', rank: 2 },
@@ -55,14 +55,14 @@ export const KEYS: KeyInfo[] = [
   // Short labels: the help table only just fits a 60-row terminal (test/help-scroll.test.tsx).
   {
     ids: ['goto.definition', 'goto.file'],
-    key: `F12 / Ctrl+${ALT}+O`,
+    key: `Ctrl+B / Shift+O`,
     label: 'Definition / file under cursor',
     section: 'General',
     where: 'editor',
   },
   {
     ids: ['problems.next', 'problems.detail'],
-    key: `F8 / Ctrl+${ALT}+I`,
+    key: `F8 / Ctrl+Shift+I`,
     label: 'Next problem / read it',
     section: 'General',
     where: 'editor',
@@ -71,6 +71,13 @@ export const KEYS: KeyInfo[] = [
     ids: ['workspace.switch'],
     key: `Ctrl+${ALT}+W`,
     label: 'Switch workspace',
+    section: 'General',
+    where: 'help',
+  },
+  {
+    ids: ['rex.openToSide'],
+    key: 'Ctrl+\\',
+    label: 'Open file to the side (Rex)',
     section: 'General',
     where: 'help',
   },
@@ -135,14 +142,14 @@ export const KEYS: KeyInfo[] = [
   },
   {
     ids: ['editor.deleteLine'],
-    key: `Ctrl+${ALT}+D`,
+    key: `Ctrl+Shift+D`,
     label: 'Delete line or selection',
     section: 'Editing',
     where: 'editor',
   },
   {
     ids: ['editor.format'],
-    key: `Ctrl+${ALT}+L`,
+    key: `Ctrl+Shift+L`,
     label: 'Format document',
     section: 'Editing',
     where: 'editor',
@@ -156,7 +163,7 @@ export const KEYS: KeyInfo[] = [
   },
   {
     ids: ['editor.fold', 'editor.unfold'],
-    key: `Ctrl+${ALT}+S / E`,
+    key: `Ctrl+Shift+S / E`,
     label: 'Fold / unfold block at cursor',
     section: 'Editing',
     where: 'editor',
@@ -172,7 +179,7 @@ export const KEYS: KeyInfo[] = [
   },
   {
     ids: ['find.project'],
-    key: `Ctrl+${ALT}+F`,
+    key: `Ctrl+Shift+F`,
     label: 'Find in project',
     section: 'Search & replace',
     welcome: { label: 'Search the project', rank: 3 },
@@ -192,36 +199,36 @@ export const KEYS: KeyInfo[] = [
   },
 
   {
-    ids: ['file.new'],
+    ids: ['file.newScratch'],
     key: 'Ctrl+N',
-    label: 'New file',
+    label: 'New untitled file',
     section: 'Files & tabs',
     where: 'all',
   },
   {
     ids: ['file.newDir'],
-    key: `Ctrl+${ALT}+N`,
+    key: `Ctrl+Shift+N`,
     label: 'New folder',
     section: 'Files & tabs',
     where: 'all',
   },
   {
     ids: ['file.copyPath'],
-    key: `Ctrl+${ALT}+C`,
+    key: `Ctrl+Shift+C`,
     label: 'Copy path of this file',
     section: 'Files & tabs',
     where: 'all',
   },
   {
-    ids: ['tabs.close'],
-    key: 'Ctrl+W',
-    label: 'Close tab',
+    ids: ['tabs.close', 'tabs.closeOthers'],
+    key: 'Ctrl+W / Shift+W',
+    label: 'Close tab / other tabs',
     section: 'Files & tabs',
     where: 'all',
   },
   {
     ids: ['tabs.reopen'],
-    key: `Ctrl+${ALT}+T`,
+    key: `Ctrl+Shift+T`,
     label: 'Reopen closed tab',
     section: 'Files & tabs',
     where: 'all',
@@ -235,14 +242,14 @@ export const KEYS: KeyInfo[] = [
   },
   {
     ids: ['tabs.prev', 'tabs.next'],
-    key: `Ctrl+${ALT}+← / →`,
+    key: 'Ctrl+Shift+[ / ]',
     label: 'Previous / next tab',
     section: 'Files & tabs',
     where: 'all',
   },
   {
     ids: ['nav.back', 'nav.forward'],
-    key: `Ctrl+${ALT}+Z / Y`,
+    key: 'Ctrl+[ / ]',
     label: 'Go back / forward (← → on the strip)',
     section: 'Files & tabs',
     where: 'all',
@@ -315,7 +322,7 @@ export const KEYS: KeyInfo[] = [
 
   {
     ids: ['view.git'],
-    key: `Ctrl+${ALT}+G`,
+    key: `Ctrl+Shift+G`,
     label: 'Source control panel (git)',
     section: 'Source control',
     welcome: { label: 'Review changes and commit', rank: 4 },
@@ -335,7 +342,7 @@ export const KEYS: KeyInfo[] = [
   },
   {
     ids: ['git.conflictResolve', 'git.conflictNext'],
-    key: `Ctrl+${ALT}+U / J`,
+    key: `Ctrl+Shift+U / J`,
     label: 'Resolve conflict · next one',
     section: 'Source control',
     where: 'editor',
@@ -343,7 +350,7 @@ export const KEYS: KeyInfo[] = [
 
   {
     ids: ['view.review', 'review.note'],
-    key: `Ctrl+${ALT}+R / A`,
+    key: `Ctrl+Shift+R / A`,
     label: 'Review panel / note this line',
     section: 'Review',
     where: 'all',
@@ -356,15 +363,15 @@ export const KEYS: KeyInfo[] = [
   },
 
   {
-    ids: ['view.sidebar'],
-    key: 'Ctrl+B',
-    label: 'Show / hide sidebar',
+    ids: ['view.sidebar', 'tree.reveal'],
+    key: 'Ctrl+Shift+B / Q',
+    label: 'Sidebar / reveal open file',
     section: 'View',
     where: 'all',
   },
   {
     ids: ['view.markdown'],
-    key: `Ctrl+${ALT}+M`,
+    key: `Ctrl+Shift+M`,
     label: 'Markdown: rendered / source',
     section: 'View',
     where: 'editor',
@@ -386,7 +393,7 @@ export const KEYS: KeyInfo[] = [
   // Last: the help tests measure the window from the top.
   {
     ids: ['view.extensions'],
-    key: `Ctrl+${ALT}+X`,
+    key: `Ctrl+Shift+X`,
     label: 'Extensions panel',
     section: 'Extensions',
     where: 'all',

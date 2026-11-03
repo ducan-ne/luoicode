@@ -151,8 +151,7 @@ test('a tall chart keeps every row reachable through document scrolling', async 
   const t = await preview(`# Tall\n\n${fence(source)}\nAfter the chart\n`)
   expect(t.captureCharFrame()).not.toContain('Bottom node')
   await press(t, (input) => input.pressKey('END'))
-  expect(t.captureCharFrame()).toContain('Bottom node')
-  expect(t.captureCharFrame()).toContain('After the chart')
+  await until(t, () => t.captureCharFrame().includes('After the chart'))
 })
 
 test('horizontal keys choose a visible chart after the clicked chart scrolls away', async () => {

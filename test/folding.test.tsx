@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ALT } from '../src/ui/keys'
 import {
   fixture,
   launch,
@@ -26,7 +25,7 @@ const FILE = [
 
 test('folding hides the block and says how much it took', async () => {
   const dir = fixture({ 'a.ts': FILE })
-  const t = await launch(dir)
+  const t = await launch(dir, {}, { width: 100 })
   await openFile(t, 'a.ts')
   expect(t.captureCharFrame()).toContain('const secret = 1')
 
@@ -39,7 +38,7 @@ test('folding hides the block and says how much it took', async () => {
   expect(folded).toMatch(/4\s+\}/u)
   expect(folded).toMatch(/6\s+const after = 2/u)
 
-  expect(folded).toContain(`⋯ 2 lines Ctrl+${ALT}+E`)
+  expect(folded).toContain(`⋯ 2 lines Ctrl+Shift+E`)
 
   await runCommand(t, 'Unfold block at cursor')
   expect(t.captureCharFrame()).toContain('const secret = 1')
@@ -73,7 +72,7 @@ test('typing on a folded line opens the block rather than editing past it', asyn
   await press(t, (i) => i.typeText(' '))
   const frame = t.captureCharFrame()
   expect(frame).toContain('const secret = 1')
-  expect(frame).not.toContain('⋯')
+  expect(frame).not.toContain(' lines')
 
   await press(t, (i) => i.pressKey('s', { ctrl: true }))
   await settle(t)

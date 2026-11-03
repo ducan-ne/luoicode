@@ -44,6 +44,16 @@ export function sidebarColumns(
 
 export const CURSOR_STYLES = ['block', 'line', 'underline'] as const
 export type CursorStyle = (typeof CURSOR_STYLES)[number]
+export const AUTO_SAVE_MODES = [
+  'off',
+  'afterDelay',
+  'onFocusChange',
+  'onWindowChange',
+] as const
+export type AutoSave = (typeof AUTO_SAVE_MODES)[number]
+export const AUTO_SAVE_DELAYS = [500, 1000, 2000, 5000] as const
+export const DENSITIES = ['compact', 'comfortable'] as const
+export type Density = (typeof DENSITIES)[number]
 
 const SIDEBAR_POSITIONS = ['left', 'right'] as const
 export type SidebarPosition = (typeof SIDEBAR_POSITIONS)[number]
@@ -60,12 +70,16 @@ export interface Config {
   iconThemeDark: string
   tabIcons: boolean
   breadcrumbs: boolean
+  statusBar: boolean
+  outline: boolean
   tooltips: boolean
   terminalTitle: boolean
   vim: boolean
   cursorStyle: CursorStyle
+  density: Density
   wrap: boolean
   scrollPastEnd: boolean
+  smoothScrolling: boolean
   markdownPreview: boolean
   tabSize: number
   sidebarWidth: number | 'auto'
@@ -75,13 +89,15 @@ export interface Config {
   trimOnSave: boolean
   formatOnSave: boolean
   formatters: Record<string, string[]>
-  autoSaveOnBlur: boolean
+  autoSave: AutoSave
+  autoSaveDelay: number
   diffView: 'inline' | 'split' | 'auto'
   diffWrap: boolean
   gitPanelView: 'tree' | 'list'
   gitScanDepth: number
   showDotfiles: boolean
   respectGitignore: boolean
+  revealActiveFile: boolean
   reviewInline: boolean
   lsp: boolean
   lspInline: boolean
@@ -96,10 +112,12 @@ export interface Config {
 }
 
 export const DEFAULTS: Config = {
-  autoSaveOnBlur: true,
+  autoSave: 'onFocusChange',
+  autoSaveDelay: 1000,
   breadcrumbs: true,
   checkUpdates: true,
   cursorStyle: 'block',
+  density: 'compact',
   diffView: 'auto',
   diffWrap: false,
   disabledExtensions: [],
@@ -120,13 +138,17 @@ export const DEFAULTS: Config = {
   lspInline: true,
   lspServers: {},
   markdownPreview: false,
+  outline: true,
   respectGitignore: false,
+  revealActiveFile: false,
   reviewInline: true,
   scrollPastEnd: true,
   showDotfiles: true,
   sidebarPosition: 'left',
   sidebarWidth: 'auto',
   skipUpdate: '',
+  smoothScrolling: true,
+  statusBar: false,
   tabIcons: false,
   tabSize: 2,
   terminalTitle: true,
@@ -189,10 +211,15 @@ const strings = (raw: unknown): Record<string, string> | undefined => {
 }
 
 const VALIDATORS: { [K in keyof Config]: Validator<K> } = {
-  autoSaveOnBlur: bool,
+  autoSave: among(...AUTO_SAVE_MODES),
+  autoSaveDelay: (raw) =>
+    typeof raw === 'number' && Number.isInteger(raw) && raw >= 100
+      ? raw
+      : undefined,
   breadcrumbs: bool,
   checkUpdates: bool,
   cursorStyle: among(...CURSOR_STYLES),
+  density: among(...DENSITIES),
   diffView: among('inline', 'split', 'auto'),
   diffWrap: bool,
   disabledExtensions: ids,
@@ -217,7 +244,9 @@ const VALIDATORS: { [K in keyof Config]: Validator<K> } = {
   lspInline: bool,
   lspServers: commands,
   markdownPreview: bool,
+  outline: bool,
   respectGitignore: bool,
+  revealActiveFile: bool,
   reviewInline: bool,
   scrollPastEnd: bool,
   showDotfiles: bool,
@@ -231,6 +260,8 @@ const VALIDATORS: { [K in keyof Config]: Validator<K> } = {
       : undefined
   },
   skipUpdate: text,
+  smoothScrolling: bool,
+  statusBar: bool,
   tabIcons: bool,
   tabSize: (raw) =>
     typeof raw === 'number' && raw >= 1 && raw <= 16

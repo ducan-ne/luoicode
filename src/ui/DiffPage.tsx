@@ -1,5 +1,5 @@
 import type { KeyEvent, ScrollBoxRenderable } from '@opentui/core'
-import { useTerminalDimensions } from '@opentui/solid'
+import { useRenderer, useTerminalDimensions } from '@opentui/solid'
 import {
   createEffect,
   createMemo,
@@ -26,8 +26,7 @@ import type { DiffFileStatus, DiffMode } from './diffRows'
 import { useHoverKey } from './hover'
 import {
   followScroll,
-  keepScroll,
-  keptScroll,
+  keptFor,
   LAYOUT_FRAME,
   retryFrames,
   scrollbarOptions,
@@ -115,8 +114,8 @@ const NO_GAPS: GapState = new Set<number>()
 // Frames a re-anchor keeps re-applying: the scrollbox clamps against the height it still has.
 const HOLD_FRAMES = 6
 
-// The file each page's reveal last served: the page is a tab and unmounts behind every other one.
-const served = new Map<string, string>()
+// The file each page's reveal last served, per renderer: the page is a tab and unmounts behind every other one.
+const servedBy = new WeakMap<object, Map<string, string>>()
 
 // `ys`: content-space y of each header's first row, in section order. Null when nothing pins.
 export function stickyHeader(
@@ -358,7 +357,17 @@ const sameKeys = (a: string[], b: string[]) =>
 export function DiffPage(props: DiffPageProps) {
   const dimensions = useTerminalDimensions()
   const hover = useHoverKey<string>()
-  const [scrollTop, setScrollTop] = createSignal(keptScroll(props.scrollKey))
+  const renderer = useRenderer()
+  const kept = keptFor(renderer)
+  let served = servedBy.get(renderer)
+  if (!served) {
+    served = new Map()
+    servedBy.set(renderer, served)
+  }
+  const servedHere = served
+  const [scrollTop, setScrollTop] = createSignal(
+    kept.offsets.get(props.scrollKey) ?? 0
+  )
   const [pickedKey, setPickedKey] = createSignal<string | null>(null)
   const [pickedLine, setPickedLine] = createSignal<number | null>(null)
   // Bumped when the stack's geometry moved for a reason `scrollTop` cannot report.
@@ -393,7 +402,7 @@ export function DiffPage(props: DiffPageProps) {
     cancelReveal?.()
     cancelHold?.()
     clearTimeout(layoutTimer)
-    keepScroll(props.scrollKey, scrollTop())
+    kept.offsets.set(props.scrollKey, scrollTop())
   })
 
   const syncScroll = () => {
@@ -775,10 +784,10 @@ export function DiffPage(props: DiffPageProps) {
         return
       }
       // Coming back to the tab on the same file: the reader's offset, not the file's top.
-      if (served.get(props.scrollKey) === key && scrollTop() > 0) {
+      if (servedHere.get(props.scrollKey) === key && scrollTop() > 0) {
         return
       }
-      served.set(props.scrollKey, key)
+      servedHere.set(props.scrollKey, key)
       cancelReveal?.()
       cancelReveal = retryFrames(
         () => {

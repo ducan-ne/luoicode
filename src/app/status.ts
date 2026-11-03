@@ -11,7 +11,8 @@ export interface Busy {
   total?: number
 }
 
-export function createStatus() {
+// Off for a Rex side pane: OSC 9;4 goes to process.stdout, which is the main pane's terminal.
+export function createStatus(reportsProgress = true) {
   const [status, setStatus] = createSignal<{ msg: string; tone: Tone }>({
     msg: READY,
     tone: 'info',
@@ -22,7 +23,9 @@ export function createStatus() {
 
   const setBusy = (next: Busy | null) => {
     setBusySignal(next)
-    reportProgress(progressFromBusy(next))
+    if (reportsProgress) {
+      reportProgress(progressFromBusy(next))
+    }
   }
 
   // One slot: a second background rewrite would clobber the first's counter.

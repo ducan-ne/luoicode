@@ -111,7 +111,7 @@ test('a modal over a transparent editor leaves the editor unpainted', async () =
   })
   await openFile(t, 'a.ts')
   await openPalette(t)
-  expect(bgAlpha(t, 'EXPLORER')).toBe(0)
+  expect(bgAlpha(t, 'DRUK-')).toBe(0)
 
   const painted = (
     t.captureSpans() as unknown as { lines: { spans: Span[] }[] }

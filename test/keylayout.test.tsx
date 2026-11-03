@@ -10,6 +10,7 @@ import {
   openFile,
   press,
   pressEscape,
+  runCommand,
   settle,
   until,
 } from './helpers'
@@ -228,7 +229,7 @@ describe('layout text', () => {
     await send(t, '\u001B[108;3;64u\u001B[32;1;126u')
     await until(t, () => t.captureCharFrame().includes('1 of 1'))
     await pressEscape(t)
-    await press(t, (i) => i.pressKey('n', { ctrl: true }))
+    await runCommand(t, 'New file…')
     await send(t, '\u001B[108;3;64u\u001B[32;1;126u')
     expect(t.captureCharFrame()).toContain('@~')
     await press(t, (i) => i.pressEnter())

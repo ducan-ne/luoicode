@@ -51,7 +51,7 @@ const cursorRow = (t: Harness) =>
 const savedStyle = () =>
   JSON.parse(readFileSync(CONFIG_FILE, 'utf-8')).cursorStyle
 
-const CURSOR_ROW = 14
+const CURSOR_ROW = 17
 
 test('the cursor row starts on the block druk has always drawn', async () => {
   const t = await launch(fixture(PROJECT))

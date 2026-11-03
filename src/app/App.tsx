@@ -13,14 +13,17 @@ import {
 } from 'solid-js'
 
 import { watchAppearance } from '../core/appearance'
+import type { LaunchMode } from '../core/cli'
 import { loadProjectConfig, resolveConfig } from '../core/config'
 import type { Config } from '../core/config'
 import { watchGitRefs, watchTree } from '../core/fs'
 import { isImagePath } from '../core/image'
 import { hasPathAt } from '../core/imports'
+import { isLargeText, isReadOnlyText } from '../core/largeFile'
 import { isMarkdownPath } from '../core/markdown'
 import { reportProgress } from '../core/progress'
 import { watchNotes } from '../core/review'
+import { isSvgPath } from '../core/svg'
 import {
   formatTitle,
   restoreTerminalTitle,
@@ -31,14 +34,15 @@ import { extensionProblems } from '../extensions'
 import { iconFor } from '../icons'
 import { languageLabel } from '../languages'
 import { filetypeForPath } from '../languages/highlight'
-import { SEVERITY_RANK } from '../lsp/protocol'
-import type { ProblemMark } from '../lsp/protocol'
+import { problemMarks } from '../lsp/protocol'
 import { resolveServers, servers as serverSpecs } from '../lsp/servers'
+import { outlineAt, outlineRows, symbolChain } from '../lsp/symbols'
 import { ui } from '../themes'
 import { Breadcrumbs } from '../ui/Breadcrumbs'
 import { CallPeek } from '../ui/CallPeek'
 import { CommitGraphView } from '../ui/CommitGraphView'
 import { ComparePanel } from '../ui/ComparePanel'
+import { comfortable, setComfortable } from '../ui/density'
 import type { DiffHeading } from '../ui/DiffHeading'
 import { DiffPage } from '../ui/DiffPage'
 import { EditorPane } from '../ui/EditorPane'
@@ -48,28 +52,34 @@ import { GitPanel } from '../ui/GitPanel'
 import { useHover } from '../ui/hover'
 import { HoverPeek, hoverLines } from '../ui/HoverPeek'
 import { ImageView } from '../ui/ImageView'
+import { chordFor } from '../ui/keys'
 import type { Hint } from '../ui/keys'
 import { forgetScroll } from '../ui/list'
 import { LspStatusView } from '../ui/LspStatusView'
 import { MarkdownView } from '../ui/MarkdownView'
+import { Outline } from '../ui/Outline'
 import { PreviewPane } from '../ui/PreviewPane'
 import { ReviewPanel } from '../ui/ReviewPanel'
-import { copyOnSelect } from '../ui/selection'
+import { copyOnSelect, ctrlClickThrough } from '../ui/selection'
 import { SettingsView } from '../ui/SettingsView'
-import { SidebarTabs } from '../ui/SidebarTabs'
+import { overflowViews, SidebarTabs } from '../ui/SidebarTabs'
 import { StatusBar } from '../ui/StatusBar'
+import { StatusToast } from '../ui/StatusToast'
+import { SvgView } from '../ui/SvgView'
 import { Tabs } from '../ui/Tabs'
 import { setTooltipsEnabled, useTooltipPeek } from '../ui/tooltip'
 import { TooltipLayer } from '../ui/TooltipLayer'
+import { useKeys } from '../ui/useKeys'
 import { createCommands } from './actions'
 import { createBranches } from './branches'
-import { createBreadcrumbs } from './breadcrumbs'
 import { createCallHierarchy } from './callHierarchy'
 import { createCommitGraph } from './commitGraph'
 import { commitHeading, createCommitView } from './commitView'
 import { createComparison } from './comparison'
 import type { AppContext } from './context'
+import { tabMenu, treeMenu } from './contextMenu'
 import type { DiffDocument } from './diffDocument'
+import { createDocumentSymbols } from './documentSymbols'
 import { createEditorBridge } from './editor'
 import { createExtensionsPanel } from './extensionsPanel'
 import { createFileOps } from './fileOps'
@@ -83,10 +93,15 @@ import { createOverlays, OverlayStack } from './Overlays'
 import { createPanes } from './panes'
 import { createPreview } from './preview'
 import type { PreviewTarget } from './preview'
+import { createProjectBuffers } from './projectBuffers'
 import { createPromptHandlers, createPromptState } from './prompts'
 import { createPullRequest } from './pullRequest'
 import { createReview } from './review'
+import { createRexSession } from './rex'
+import { createRexPanes } from './rexPanes'
 import { createSettings } from './settings'
+import { routedPrompts, routedStatus } from './shared'
+import type { PaneHost, SharedProject, ViewPanes } from './shared'
 import { createStatus, READY } from './status'
 import { createTree, hiddenNodes } from './tree'
 import { createWorkingChanges, rowSlotKey } from './workingChanges'
@@ -96,6 +111,7 @@ import {
   createWorkspace,
   PAGE_TITLES,
   pageKindOf,
+  paneWorkspace,
   restoreWorkspace,
 } from './workspace'
 import { createWorkspaces } from './workspaces'
@@ -106,6 +122,9 @@ const BORDER_LEFT: BorderSides[] = ['left']
 const GRIP_MIN = 3
 const GRIP_MAX = 9
 
+// Below this the outline would cover most of the code it lists.
+const OUTLINE_MIN_SLOT = 70
+
 export function App(props: {
   rootDir: string
   openFile?: string | null
@@ -113,24 +132,34 @@ export function App(props: {
   openLine?: number | null
   // 0-based column to land on, beside `openLine`.
   openCol?: number | null
-  // `druk diffs`: the changes page with the sidebar hidden, as `druk one.ts` opens one file.
-  diffs?: boolean
+  // `druk diffs` is the changes page with the sidebar hidden, `druk git` the panel alone.
+  mode?: LaunchMode
   initialConfig: Config
   initialProject?: Partial<Config>
   checkUpdates?: boolean
   onOpenWorkspace?: (dir: string) => void
   notice?: string | null
+  // Set for a Rex side pane: the project it draws, and the pane it is drawn in.
+  shared?: SharedProject
+  pane?: PaneHost
 }) {
   const renderer = useRenderer()
   const dimensions = useTerminalDimensions()
   const { rootDir } = props
   const projectName = basename(rootDir) || rootDir
-  const single = props.openFile ?? null
+  const side = props.pane ?? null
+  const viewId = side?.id ?? 'main'
+  const single = side ? null : (props.openFile ?? null)
 
-  const restored = restoreWorkspace(rootDir, single, props.diffs)
+  const restored = side
+    ? paneWorkspace(props.openFile ?? null)
+    : restoreWorkspace(rootDir, single, props.mode !== undefined)
+  const projectBuffers =
+    props.shared?.buffers ?? createProjectBuffers(restored.buffers)
 
-  const status = createStatus()
+  const status = createStatus(!side)
   copyOnSelect(status.say)
+  ctrlClickThrough()
   // First, so a restore's warning is the later, louder message.
   if (props.notice) {
     status.say(props.notice)
@@ -144,6 +173,7 @@ export function App(props: {
     project,
     rootDir,
     status,
+    stores: props.shared?.settings,
     user: props.initialConfig,
   })
   const tree = createTree(
@@ -151,7 +181,9 @@ export function App(props: {
     { expanded: restored.expanded, selected: restored.activePath },
     () => hiddenNodes(rootDir, settings.config)
   )
-  const panes = createPanes(tree, restored.sidebar)
+  const panes = createPanes(tree, restored.sidebar, () =>
+    forgetScroll(renderer)
+  )
   const preview = createPreview({ panes, tree })
   const git = createGit(
     rootDir,
@@ -160,34 +192,44 @@ export function App(props: {
   )
   const comparison = createComparison({ git, rootDir, status })
   const promptState = createPromptState()
-  const lsp = createLsp({ prompts: promptState, rootDir, settings, status })
-  const market = createMarket({
-    onServersReload: lsp.restart,
-    prompts: promptState,
-    rootDir,
-    settings,
-    status,
-  })
+  const anyStatus = routedStatus(projectBuffers, status)
+  const anyPrompts = routedPrompts(projectBuffers, promptState)
+  const lsp =
+    props.shared?.lsp ??
+    createLsp({ prompts: anyPrompts, rootDir, settings, status: anyStatus })
+  const market =
+    props.shared?.market ??
+    createMarket({
+      prompts: anyPrompts,
+      rootDir,
+      settings,
+      status: anyStatus,
+    })
 
-  lsp.onMissingServer(market.suggestForFiletype)
-  onCleanup(lsp.dispose)
-  onCleanup(forgetScroll)
-  onCleanup(() => reportProgress({ kind: 'off' }))
+  if (!side) {
+    onCleanup(lsp.dispose)
+  }
+  onCleanup(() => forgetScroll(renderer))
+  if (!side) {
+    onCleanup(() => reportProgress({ kind: 'off' }))
+  }
   const workspace = createWorkspace({
     editor,
     git,
     panes,
+    project: projectBuffers,
+    prompt: promptState.prompt,
     restored,
     rootDir,
     setPrompt: promptState.setPrompt,
     settings,
     single,
     status,
-    transient: props.diffs,
+    transient: props.mode !== undefined || side !== null,
     tree,
+    viewId,
   })
   const extensionsPanel = createExtensionsPanel({
-    lsp,
     market,
     prompts: promptState,
     settings,
@@ -222,13 +264,42 @@ export function App(props: {
   })
   const commitGraph = createCommitGraph()
   const callHierarchy = createCallHierarchy({ calls: lsp.calls })
-  const crumbs = createBreadcrumbs({
+  const activeLarge = createMemo(() =>
+    isLargeText(workspace.activeBuffer()?.content ?? '')
+  )
+  const activeReadOnly = createMemo(
+    () =>
+      activeLarge() && isReadOnlyText(workspace.activeBuffer()?.content ?? '')
+  )
+  createEffect(
+    on(
+      () => [workspace.activePath(), activeLarge()] as const,
+      ([path, large]) => {
+        if (path && large) {
+          status.say(
+            isReadOnlyText(workspace.activeBuffer()?.content ?? '')
+              ? 'Large file, read-only: syntax colours, language server and outline are off'
+              : 'Large file: syntax colours, language server and outline are off'
+          )
+        }
+      }
+    )
+  )
+  const documentSymbols = createDocumentSymbols({
     content: () => workspace.activeBuffer()?.content ?? '',
-    enabled: () => config.breadcrumbs && config.lsp,
-    line: () => editor.cursor().line,
-    path: () => workspace.activePath(),
+    enabled: () =>
+      settings.config.lsp &&
+      (settings.config.breadcrumbs || settings.config.outline),
+    path: () => (activeLarge() ? null : workspace.activePath()),
     symbols: lsp.symbols,
   })
+  const crumbs = () =>
+    settings.config.breadcrumbs
+      ? symbolChain(documentSymbols(), editor.cursor().line)
+      : []
+  const outline = createMemo(() =>
+    settings.config.outline ? outlineRows(documentSymbols()) : []
+  )
   const hoverPeek = createHoverPeek()
   workspace.onPageClose('commit', commitView.close)
   workspace.onPageClose('graph', commitGraph.close)
@@ -259,6 +330,7 @@ export function App(props: {
   const review = createReview({ rootDir, status, workspace })
   const promptHandlers = createPromptHandlers({
     branches,
+    closePane: side?.close,
     commitView,
     editor,
     fileOps,
@@ -300,6 +372,29 @@ export function App(props: {
     workspace.renderedPath() !== null ||
     preview.target() !== null
 
+  const rexPanes =
+    props.shared?.rexPanes ??
+    createRexPanes({
+      main: renderer,
+      rex: createRexSession({ onBlur: () => onBlur() }),
+      rootDir,
+      say: (message) => anyStatus.say(message),
+      shared: () => shared,
+      view: App,
+    })
+  const shared: SharedProject = props.shared ?? {
+    buffers: projectBuffers,
+    lsp,
+    market,
+    rexPanes,
+    settings: settings.stores,
+  }
+  useKeys(() => projectBuffers.touch(viewId))
+  const viewPanes: ViewPanes = {
+    openTerminal: () => rexPanes.openTerminal(side?.block ?? null),
+    openToSide: (path) => rexPanes.openToSide(path, side?.block ?? null),
+  }
+
   const ctx: AppContext = {
     branches,
     callHierarchy,
@@ -323,6 +418,7 @@ export function App(props: {
     prompts: { ...promptState, ...promptHandlers },
     pullRequest,
     review,
+    rexPanes: viewPanes,
     rootDir,
     settings,
     status,
@@ -344,20 +440,36 @@ export function App(props: {
     tree,
     workspace,
   })
-  wireLspEffects({ lsp, settings, workspace })
+  if (!side) {
+    wireLspEffects({
+      lsp,
+      settings,
+      workspace: {
+        buffers: projectBuffers.buffers,
+        tabs: projectBuffers.openPaths,
+      },
+    })
+  }
   const { commands, actions } = createCommands(ctx)
   const keyboard = installKeyboard(ctx, actions)
 
-  if (props.diffs) {
+  if (props.mode === 'diffs') {
     workspace.openPage('allChanges')
+  }
+  if (props.mode === 'git') {
+    panes.showView('git')
   }
 
   // After the keymap, so the peek never sees an unresolved chord.
   useTooltipPeek()
   createEffect(() => setTooltipsEnabled(settings.config.tooltips))
+  createEffect(() => setComfortable(settings.config.density === 'comfortable'))
 
   // The false branch restores the shell's own title rather than simply skipping.
   createEffect(() => {
+    if (side) {
+      return
+    }
     if (!settings.config.terminalTitle) {
       return restoreTerminalTitle()
     }
@@ -366,7 +478,9 @@ export function App(props: {
       formatTitle(projectName, path, Boolean(workspace.activeBuffer()?.dirty))
     )
   })
-  onCleanup(() => restoreTerminalTitle())
+  if (!side) {
+    onCleanup(() => restoreTerminalTitle())
+  }
 
   // `statusEntries` is the async fill `revision` only starts: without it the page rebuilds stale.
   createEffect(
@@ -423,7 +537,7 @@ export function App(props: {
   const slotWidth = () =>
     dimensions().width - (panes.sidebar() ? settings.treeWidth() + 1 : 0)
 
-  const slotHeight = () => dimensions().height - 2
+  const slotHeight = () => dimensions().height - (config.statusBar ? 2 : 1)
 
   const startResize = (event: MouseEvent) => {
     setResizing(true)
@@ -431,25 +545,8 @@ export function App(props: {
   }
 
   const problemLines = createMemo(() => {
-    const lines = new Map<number, ProblemMark>()
     const path = workspace.activePath()
-    if (!path) {
-      return lines
-    }
-    for (const problem of lsp.problems[path] ?? []) {
-      const held = lines.get(problem.line)
-      if (
-        !held ||
-        SEVERITY_RANK[problem.severity] < SEVERITY_RANK[held.severity]
-      ) {
-        lines.set(problem.line, {
-          message: problem.message,
-          related: problem.related,
-          severity: problem.severity,
-        })
-      }
-    }
-    return lines
+    return problemMarks(path ? lsp.problems[path] : undefined)
   })
 
   const problemRanges = createMemo(() => {
@@ -618,7 +715,7 @@ export function App(props: {
   // Keyed on the view, not the path: a page over the editor slot has nothing to render.
   const markdownTab = () => {
     const view = workspace.activeView()
-    if (!view || !isMarkdownPath(view)) {
+    if (!view || !(isMarkdownPath(view) || isSvgPath(view))) {
       return null
     }
     return { rendered: view === workspace.renderedPath() }
@@ -689,6 +786,9 @@ export function App(props: {
   }
 
   onMount(() => {
+    if (side) {
+      return
+    }
     const { invalid, conflicts } = settings.keymap()
     const [bad] = invalid
     const clash = conflicts.find((entry) => entry.rejected)
@@ -709,10 +809,7 @@ export function App(props: {
         'warn'
       )
     } else if (unknownServer) {
-      say(
-        `lspServers: no installed extension brings a server "${unknownServer}"`,
-        'warn'
-      )
+      say(`lspServers: druk has no server "${unknownServer}"`, 'warn')
     }
     if (restored.failed) {
       workspace.setNotice({ name: basename(single!), reason: restored.failed })
@@ -729,7 +826,7 @@ export function App(props: {
   // Polling, not a subscription: no OS offers one portably.
   createEffect(
     on(
-      () => config.themeSync || config.iconThemeSync,
+      () => !side && (config.themeSync || config.iconThemeSync),
       (sync) => {
         if (!sync) {
           return
@@ -740,7 +837,7 @@ export function App(props: {
   )
 
   onMount(() => {
-    if (props.checkUpdates === false) {
+    if (props.checkUpdates === false || side) {
       return
     }
     void market.check()
@@ -784,24 +881,16 @@ export function App(props: {
     )
   )
 
-  // OpenTUI's key parser swallows CSI I / CSI O, so raw stdin is the only place to see a blur.
-  onMount(() => {
-    if (process.stdout.isTTY) {
-      process.stdout.write('\u001B[?1004h')
+  const onBlur = () => {
+    if (
+      config.autoSave === 'onFocusChange' ||
+      config.autoSave === 'onWindowChange'
+    ) {
+      workspace.autoSaveDirty()
     }
-    const onStdin = (chunk: Buffer | string) => {
-      if (config.autoSaveOnBlur && chunk.toString().includes('\u001B[O')) {
-        workspace.saveDirtyOnBlur()
-      }
-    }
-    renderer.stdin.on('data', onStdin)
-    onCleanup(() => {
-      renderer.stdin.off('data', onStdin)
-      if (process.stdout.isTTY) {
-        process.stdout.write('\u001B[?1004l')
-      }
-    })
-  })
+  }
+  renderer.on('blur', onBlur)
+  onCleanup(() => renderer.off('blur', onBlur))
 
   createEffect(
     on(git.repos, (repos) => {
@@ -823,6 +912,9 @@ export function App(props: {
       watchTree(rootDir, (changed) => {
         if (changed.git) {
           git.bump()
+        }
+        if (side) {
+          return
         }
         // No server watches its own node_modules — see `dependenciesChanged`.
         if (changed.deps) {
@@ -877,7 +969,19 @@ export function App(props: {
               focused={panes.focus() === 'tree'}
               width={settings.treeWidth()}
               reviewCount={review.count()}
+              iconTheme={settings.activeIconTheme()}
               onSelect={(view) => panes.showView(view)}
+              onMore={(x, y) =>
+                overlays.setMenu({
+                  items: overflowViews(review.count()).map((view) => ({
+                    hint: chordFor(view.command) || undefined,
+                    label: view.label,
+                    run: () => panes.showView(view.id),
+                  })),
+                  x,
+                  y,
+                })
+              }
             />
             <Show when={panes.view() === 'extensions'}>
               <ExtensionsPanel
@@ -924,6 +1028,18 @@ export function App(props: {
                   workspace.activateNode(node, recursive)
                 }}
                 onPin={(node) => workspace.pinTab(node.path)}
+                onContextMenu={(node, x, y) => {
+                  tree.setSelectedPath(node.path)
+                  panes.setFocus('tree')
+                  overlays.setMenu({
+                    items: treeMenu(commands(), node, () => {
+                      preview.close()
+                      workspace.activateNode(node)
+                    }),
+                    x,
+                    y,
+                  })
+                }}
                 onFocus={() => panes.setFocus('tree')}
                 onCollapseAll={tree.collapseAll}
                 onSwitchWorkspace={workspaces.pick}
@@ -1046,13 +1162,30 @@ export function App(props: {
             canForward={navigation.canForward()}
             onSelect={workspace.showView}
             onClose={workspace.closeView}
+            onContextMenu={(id, x, y) => {
+              workspace.showView(id)
+              panes.setFocus('editor')
+              overlays.setMenu({
+                items: tabMenu(commands(), {
+                  close: () => workspace.closeView(id),
+                  isFile: !pageKindOf(id),
+                }),
+                x,
+                y,
+              })
+            }}
             onBack={navigation.back}
             onForward={navigation.forward}
             onOverflow={() => overlays.setPicker('tabs')}
             markdown={markdownTab()}
             onToggleMarkdown={workspace.toggleRendered}
           />
-          <box flexGrow={1} flexDirection="column">
+          <box
+            flexGrow={1}
+            flexDirection="column"
+            paddingTop={comfortable() ? 1 : 0}
+            paddingLeft={comfortable() ? 1 : 0}
+          >
             <Show when={config.breadcrumbs ? workspace.activePath() : null}>
               {(path: () => string) => (
                 <Breadcrumbs
@@ -1093,17 +1226,21 @@ export function App(props: {
               }
               path={workspace.activePath()}
               content={workspace.activeBuffer()?.content ?? ''}
+              readOnly={activeReadOnly()}
               rootName={projectName}
               branch={git.branch()}
               version={currentVersion()}
               filetype={
-                workspace.activePath()
+                workspace.activePath() && !activeLarge()
                   ? filetypeForPath(workspace.activePath()!)
                   : undefined
               }
               // The terminal's cursor tracks the focused textarea over everything, bleeding into a page.
               focused={panes.focus() === 'editor' && !editorCovered()}
-              reloadKey={editor.reloadKey()}
+              reloadKey={
+                editor.reloadKey() +
+                projectBuffers.foreignEdits(viewId, workspace.activePath())
+              }
               goto={editor.goto()}
               history={editor.history()}
               edit={editor.edit()}
@@ -1114,6 +1251,7 @@ export function App(props: {
               cursorStyle={config.cursorStyle}
               wrap={config.wrap}
               scrollPastEnd={config.scrollPastEnd}
+              smoothScrolling={config.smoothScrolling}
               tabSize={config.tabSize}
               gitLines={git.gitLines()}
               problems={problemLines()}
@@ -1154,6 +1292,9 @@ export function App(props: {
               blocked={overlays.overlay() || editorCovered()}
               onChange={workspace.onEditorChange}
               onCursor={editor.setCursor}
+              onDefinitionClick={
+                definitionServed() ? actions.gotoDefinition : undefined
+              }
               onSelection={editor.setSelection}
               onFocus={() => {
                 panes.setFocus('editor')
@@ -1163,6 +1304,26 @@ export function App(props: {
               onStatus={status.say}
               onQuit={promptHandlers.quit}
             />
+            <Show
+              when={
+                outline().length > 0 &&
+                !editorCovered() &&
+                slotWidth() >= OUTLINE_MIN_SLOT
+              }
+            >
+              <box position="absolute" top={0} right={4} zIndex={30}>
+                <Outline
+                  rows={outline()}
+                  current={outlineAt(outline(), editor.cursor().line)}
+                  maxWidth={Math.min(40, Math.floor(slotWidth() / 3))}
+                  maxRows={Math.max(3, Math.floor(dimensions().height / 3))}
+                  onPick={(row) => {
+                    panes.setFocus('editor')
+                    editor.requestGoto(row.line, row.col)
+                  }}
+                />
+              </box>
+            </Show>
             <Show when={activeImage()}>
               {(path: () => string) => (
                 <box
@@ -1191,16 +1352,28 @@ export function App(props: {
                   height="100%"
                   zIndex={40}
                 >
-                  <MarkdownView
-                    path={path()}
-                    name={basename(path())}
-                    content={workspace.buffers[path()]?.content ?? ''}
-                    width={slotWidth()}
-                    focused={panes.focus() === 'editor'}
-                    blocked={overlays.overlay()}
-                    onFocus={() => panes.setFocus('editor')}
-                    onShowSource={workspace.toggleRendered}
-                  />
+                  <Show
+                    when={!isSvgPath(path())}
+                    fallback={
+                      <SvgView
+                        path={path()}
+                        content={workspace.buffers[path()]?.content ?? ''}
+                        blocked={overlays.overlay()}
+                        onFocus={() => panes.setFocus('editor')}
+                      />
+                    }
+                  >
+                    <MarkdownView
+                      path={path()}
+                      name={basename(path())}
+                      content={workspace.buffers[path()]?.content ?? ''}
+                      width={slotWidth()}
+                      focused={panes.focus() === 'editor'}
+                      blocked={overlays.overlay()}
+                      onFocus={() => panes.setFocus('editor')}
+                      onShowSource={workspace.toggleRendered}
+                    />
+                  </Show>
                 </box>
               )}
             </Show>
@@ -1421,47 +1594,59 @@ export function App(props: {
           </box>
         </box>
       </box>
-      <StatusBar
-        message={status.status().msg}
-        tone={status.status().tone}
-        filetype={
-          activeImage()
-            ? 'image'
-            : workspace.activePath()
-              ? languageLabel(
-                  filetypeForPath(workspace.activePath()!) ?? 'plain'
-                )
+      <Show
+        when={config.statusBar}
+        fallback={
+          <StatusToast
+            status={status.status()}
+            busy={status.busy()?.label ?? null}
+          />
+        }
+      >
+        <StatusBar
+          message={status.status().msg}
+          tone={status.status().tone}
+          filetype={
+            activeImage()
+              ? 'image'
+              : workspace.activePath()
+                ? languageLabel(
+                    filetypeForPath(workspace.activePath()!) ?? 'plain'
+                  )
+                : undefined
+          }
+          // A viewer tab has no caret: the numbers would be wherever the editor last was.
+          cursor={
+            workspace.activePath() &&
+            !activeImage() &&
+            !workspace.renderedPath()
+              ? editor.cursor()
               : undefined
-        }
-        // A viewer tab has no caret: the numbers would be wherever the editor last was.
-        cursor={
-          workspace.activePath() && !activeImage() && !workspace.renderedPath()
-            ? editor.cursor()
-            : undefined
-        }
-        dirty={workspace.activeBuffer()?.dirty ?? false}
-        vimMode={
-          workspace.activePath() && !activeImage() ? editor.vimMode() : null
-        }
-        repo={repoName()}
-        branch={git.branch()}
-        ahead={git.upstream()?.ahead ?? 0}
-        behind={git.upstream()?.behind ?? 0}
-        changed={git.gitStatus().size}
-        problems={problemCounts()}
-        focus={panes.keyPane()}
-        pathUnderCursor={panes.keyPane() === 'editor' && pathUnderCursor()}
-        definitionServed={panes.keyPane() === 'editor' && definitionServed()}
-        extraHints={[...changesHints(), ...graphHints(), ...peekHints()]}
-        busy={status.busy()}
-        onBranch={actions.gitSwitchBranch}
-        onSync={actions.gitSync}
-        onChanges={() => panes.showView('git')}
-        onProblems={actions.problemsList}
-        onSave={workspace.saveActive}
-        onGotoLine={() => promptState.setPrompt({ kind: 'gotoLine' })}
-        onHint={keyboard.run}
-      />
+          }
+          dirty={workspace.activeBuffer()?.dirty ?? false}
+          vimMode={
+            workspace.activePath() && !activeImage() ? editor.vimMode() : null
+          }
+          repo={repoName()}
+          branch={git.branch()}
+          ahead={git.upstream()?.ahead ?? 0}
+          behind={git.upstream()?.behind ?? 0}
+          changed={git.gitStatus().size}
+          problems={problemCounts()}
+          focus={panes.keyPane()}
+          pathUnderCursor={panes.keyPane() === 'editor' && pathUnderCursor()}
+          definitionServed={panes.keyPane() === 'editor' && definitionServed()}
+          extraHints={[...changesHints(), ...graphHints(), ...peekHints()]}
+          busy={status.busy()}
+          onBranch={actions.gitSwitchBranch}
+          onSync={actions.gitSync}
+          onChanges={() => panes.showView('git')}
+          onProblems={actions.problemsList}
+          onSave={workspace.saveActive}
+          onGotoLine={() => promptState.setPrompt({ kind: 'gotoLine' })}
+          onHint={keyboard.run}
+        />
+      </Show>
       <TooltipLayer />
       <OverlayStack ctx={ctx} commands={commands} />
     </box>

@@ -18,6 +18,7 @@ const patched = {
   name: 'Nerd',
   names: {},
   patchedFont: true,
+  views: {},
 }
 registerIconTheme(patched)
 

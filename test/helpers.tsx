@@ -1,5 +1,5 @@
 import { expect } from 'bun:test'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -8,9 +8,11 @@ import { testRender } from '@opentui/solid'
 
 import { MARKET_DIR } from '../scripts/extensions'
 import { Root } from '../src/app/Root'
+import type { LaunchMode } from '../src/core/cli'
 import { DEFAULTS } from '../src/core/config'
 import type { Config } from '../src/core/config'
 import { loadExtensions } from '../src/extensions'
+import { servers } from '../src/lsp/servers'
 import { liveHarnesses, tempDir } from './temp'
 import { SLOW } from './wait'
 
@@ -30,6 +32,10 @@ export function fixture(files: Record<string, string>): string {
   return dir
 }
 
+// A test naming its servers gets those alone, not whatever else this machine has on PATH.
+const onlyNamed = (): Record<string, string[]> =>
+  Object.fromEntries(servers().map((server) => [server.id, []]))
+
 export async function launch(
   dir: string,
   config: Partial<Config> = {},
@@ -40,14 +46,18 @@ export async function launch(
     openCol?: number
     checkUpdates?: boolean
     kittyKeyboard?: boolean
-    diffs?: boolean
+    mode?: LaunchMode
   } = {}
 ) {
+  // A syntax style belongs to one renderer's context, so only one app may be alive at a time.
+  for (const live of liveHarnesses) {
+    live.renderer.destroy()
+  }
+  liveHarnesses.clear()
   const t = await testRender(
     () =>
       Root({
         checkUpdates: options.checkUpdates ?? false,
-        diffs: options.diffs,
         initialConfig: {
           ...DEFAULTS,
           // A row of chrome would shift every frame assertion; the breadcrumb tests opt in.
@@ -55,9 +65,18 @@ export async function launch(
           extensionUpdates: false,
           lsp: false,
           lspAutoInstall: false,
+          outline: false,
+          // A glide spans frames; a test asserting where a wheel landed opts back in.
+          smoothScrolling: false,
+          // Messages, the branch and the counts are read off the bar.
+          statusBar: true,
           themeSync: false,
           ...config,
+          ...(config.lspServers && {
+            lspServers: { ...onlyNamed(), ...config.lspServers },
+          }),
         },
+        mode: options.mode,
         openCol: options.openCol ?? null,
         openFile: options.openFile ?? null,
         openLine: options.openLine ?? null,
@@ -72,6 +91,16 @@ export async function launch(
   )
   await settle(t)
   liveHarnesses.add(t)
+  // The first git read is async; a repository's tests assert on its marks from the first frame.
+  if (existsSync(join(dir, '.git'))) {
+    const started = Date.now()
+    while (
+      !t.captureCharFrame().includes('⎇') &&
+      Date.now() - started < 1500 * SLOW
+    ) {
+      await settle(t, 10)
+    }
+  }
   return t
 }
 
@@ -222,9 +251,16 @@ export async function toggleSetting(t: Harness, label: string) {
 /** LSP on, `command` serving TypeScript, and the linters that also claim `.ts` shut off. */
 export const servedBy = (...command: string[]) => ({
   lsp: true as const,
-  lspServers: { eslint: [], oxlint: [], typescript: command },
+  lspServers: { typescript: command },
 })
 
 /** Ctrl+Opt+<letter> as terminals spell it: an ESC prefix ahead of the Ctrl byte. */
+// kitty's CSI u for Ctrl+Shift+B: the legacy bytes are Ctrl+B's, which is go to definition.
+export const CTRL_SHIFT_B = '\u001B[98;6u'
+
+export async function toggleSidebar(t: Harness) {
+  await press(t, (input) => input.pressKeys([CTRL_SHIFT_B]))
+}
+
 export const ctrlOpt = (letter: string) =>
   `\u001B${String.fromCodePoint(letter.toUpperCase().codePointAt(0)! - 64)}`

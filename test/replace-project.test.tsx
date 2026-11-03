@@ -46,7 +46,7 @@ test('rows preview the hit beside its replacement', async () => {
 
 test('replace-all routes buffers and disk, and says which was which', async () => {
   const dir = fixture(PROJECT)
-  const t = await launch(dir, { autoSaveOnBlur: false }, SIZE)
+  const t = await launch(dir, { autoSave: 'off' }, SIZE)
   await openFile(t, 'b.ts')
   await press(t, (i) => i.typeText('x'))
   await openFile(t, 'a.ts')

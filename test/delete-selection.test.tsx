@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { ui } from '../src/themes'
-import { fixture, launch, press, settle } from './helpers'
+import { fixture, launch, press, untilFrame } from './helpers'
 import type { Harness } from './helpers'
 
 interface Frame {
@@ -37,7 +37,7 @@ async function deleteRow(t: Harness, downs: number) {
   }
   await press(t, (input) => input.typeText('d'))
   await press(t, (input) => input.pressEnter())
-  await settle(t)
+  await untilFrame(t, 'Deleted ')
 }
 
 describe('deleting from the tree', () => {
@@ -69,7 +69,7 @@ describe('deleting from the tree', () => {
 
     expect(selectedRow(t)).toBe('')
     await press(t, (input) => input.pressArrow('down'))
-    expect(t.captureCharFrame()).toContain('EXPLORER')
+    expect(t.captureCharFrame()).toContain('DRUK-')
   })
 
   test('deleting an expanded folder lands after everything it held', async () => {

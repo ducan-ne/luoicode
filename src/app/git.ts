@@ -1,6 +1,13 @@
 import { join, relative } from 'node:path'
 
-import { createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  onCleanup,
+} from 'solid-js'
 
 import {
   ancestorDirs,
@@ -585,10 +592,13 @@ export function wireGitEffects(deps: {
 
     const run = generation
     const base = git.diffBase()
+    const active = git.activeRepo()
+    // One update for both, so the footer never shows the branch without its counts.
     void (async () => {
-      const maps = await Promise.all(
-        git.repos().map((repo) => statusEntriesAsync(repo, base))
-      )
+      const [branch, maps] = await Promise.all([
+        active ? currentBranchAsync(active) : null,
+        Promise.all(git.repos().map((repo) => statusEntriesAsync(repo, base))),
+      ])
       if (run !== generation) {
         return
       }
@@ -598,7 +608,10 @@ export function wireGitEffects(deps: {
           merged.set(path, entry)
         }
       }
-      git.setStatusEntries(merged)
+      batch(() => {
+        git.setStatusEntries(merged)
+        git.setBranch(branch)
+      })
     })()
 
     if (config.respectGitignore) {
@@ -614,13 +627,6 @@ export function wireGitEffects(deps: {
         }
       })()
     }
-    const active = git.activeRepo()
-    void (async () => {
-      const branch = active ? await currentBranchAsync(active) : null
-      if (run === generation) {
-        git.setBranch(branch)
-      }
-    })()
   })
 
   // The branch rides along: nothing else notices HEAD moving in another terminal.

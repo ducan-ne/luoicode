@@ -39,8 +39,8 @@ describe('the footer', () => {
     writeFileSync(join(mine, 'a.ts'), 'const a = 999\n')
 
     const t = await launch(mine)
+    await until(t, () => footer(t).includes('↑1'))
     expect(footer(t)).toContain('main')
-    expect(footer(t)).toContain('↑1')
     expect(footer(t)).toContain('↓1')
     expect(footer(t)).toContain('~1')
   })
@@ -63,7 +63,6 @@ describe('the footer', () => {
     await until(t, () => footer(t).includes('~1'))
 
     git(mine, 'commit', '-aqm', 'done')
-    await until(t, () => footer(t).includes('↑1'))
-    expect(footer(t)).not.toMatch(/~\d/u)
+    await until(t, () => footer(t).includes('↑1') && !/~\d/u.test(footer(t)))
   })
 })

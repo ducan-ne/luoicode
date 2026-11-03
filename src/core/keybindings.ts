@@ -3,10 +3,11 @@ import type { KeyEvent } from '@opentui/core'
 export interface Chord {
   ctrl: boolean
   alt: boolean
+  shift: boolean
   key: string
 }
 
-const MODIFIERS: Record<string, 'ctrl' | 'alt'> = {
+const MODIFIERS: Record<string, 'ctrl' | 'alt' | 'shift'> = {
   alt: 'alt',
   cmd: 'alt',
   command: 'alt',
@@ -15,7 +16,7 @@ const MODIFIERS: Record<string, 'ctrl' | 'alt'> = {
   meta: 'alt',
   opt: 'alt',
   option: 'alt',
-  shift: 'alt',
+  shift: 'shift',
   super: 'alt',
 }
 
@@ -80,7 +81,6 @@ const DISPLAY: Record<string, string> = {
 }
 
 const RESERVED: Record<string, string> = {
-  '[': 'Ctrl+[ is Escape',
   c: 'Ctrl+C copies the selection, or quits when there is none',
   h: 'Ctrl+H is Backspace',
   i: 'Ctrl+I is the Tab byte',
@@ -102,7 +102,7 @@ export function parseChord(spelling: string): Chord | null {
   if (parts.length === 0) {
     return null
   }
-  const chord: Chord = { alt: false, ctrl: false, key: '' }
+  const chord: Chord = { alt: false, ctrl: false, key: '', shift: false }
   for (const [at, part] of parts.entries()) {
     const lower = part.toLowerCase()
     const last = at === parts.length - 1
@@ -131,25 +131,34 @@ export function formatChord(chord: Chord, altLabel: string): string {
   const parts = [
     ...(chord.ctrl ? ['Ctrl'] : []),
     ...(chord.alt ? [altLabel] : []),
+    ...(chord.shift ? ['Shift'] : []),
     key ?? (chord.key.length === 1 ? chord.key.toUpperCase() : chord.key),
   ]
   return parts.join('+')
 }
 
 export const chordId = (chord: Chord): string =>
-  `${chord.ctrl ? 'c' : ''}${chord.alt ? 'a' : ''}:${chord.key}`
+  `${chord.ctrl ? 'c' : ''}${chord.alt ? 'a' : ''}${chord.shift ? 's' : ''}:${chord.key}`
 
-// shift counts too: Ctrl+Shift+<letter> is byte-identical to Ctrl+<letter> on the wire.
+// Shift counts too: outside the kitty protocol Ctrl+Shift+<letter> is byte-identical to Ctrl+<letter>.
 export const secondary = (key: KeyEvent) =>
   Boolean(key.option || key.meta || key.shift)
 
-export function matchesChord(chord: Chord, key: KeyEvent): boolean {
+export type ChordKey = Pick<
+  KeyEvent,
+  'ctrl' | 'meta' | 'name' | 'option' | 'shift'
+>
+
+const alted = (key: ChordKey) => Boolean(key.option || key.meta)
+
+export function matchesChord(chord: Chord, key: ChordKey): boolean {
   // Enter reports under either name depending on the terminal.
   const name = key.name === 'enter' ? 'return' : key.name
   return (
     name === chord.key &&
     Boolean(key.ctrl) === chord.ctrl &&
-    secondary(key) === chord.alt
+    alted(key) === chord.alt &&
+    Boolean(key.shift) === chord.shift
   )
 }
 
@@ -160,7 +169,7 @@ export function bindingProblem(chord: Chord): string | null {
       ? null
       : 'A shortcut needs Ctrl or a function key'
   }
-  if (!chord.alt) {
+  if (!chord.alt && !chord.shift) {
     const reserved = RESERVED[chord.key]
     if (reserved) {
       return reserved

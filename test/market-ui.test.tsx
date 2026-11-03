@@ -9,7 +9,6 @@ import { THEMES } from '../src/themes'
 import {
   fixture,
   launch,
-  openFile,
   press,
   pressEscape,
   pressTimes,
@@ -18,43 +17,6 @@ import {
   untilFrame,
 } from './helpers'
 import type { Harness } from './helpers'
-
-const GO_EXTENSION = {
-  description: 'gopls, the Go language server',
-  id: 'go',
-  languageServers: [
-    { command: ['druk-no-such-gopls'], filetypes: ['go'], id: 'go' },
-  ],
-  name: 'Go',
-  version: '1.1.0',
-}
-
-const GOLINT_EXTENSION = {
-  description: 'lint diagnostics beside whatever server is serving the file',
-  id: 'golint',
-  languageServers: [
-    { command: ['druk-no-such-golint'], filetypes: ['go'], id: 'golint' },
-  ],
-  name: 'GoLint',
-  version: '1.0.0',
-}
-
-const NIM_EXTENSION = {
-  description: 'Nim highlighting',
-  id: 'nim',
-  languages: [
-    {
-      extensions: ['.nim'],
-      id: 'nim',
-      lineComment: '#',
-      patterns: [
-        { flags: 'g', group: 'keyword', re: '\\b(?:proc|let|var)\\b' },
-      ],
-    },
-  ],
-  name: 'Nim',
-  version: '1.0.0',
-}
 
 const paint = (color: string) =>
   Object.fromEntries(Object.keys(THEMES.dark.ui).map((key) => [key, color]))
@@ -71,7 +33,7 @@ const VESPER_EXTENSION = {
   id: 'vesper',
   name: 'Vesper',
   themes: [theme('vesper', 'Vesper')],
-  version: '1.0.0',
+  version: '1.1.0',
 }
 
 const CATPPUCCIN_EXTENSION = {
@@ -95,8 +57,6 @@ interface Manifest {
 interface Provides {
   themes?: string[]
   icons?: string[]
-  filetypes?: string[]
-  extensions?: string[]
 }
 
 // A catalog row is the manifest's own header plus what it contributes.
@@ -104,18 +64,11 @@ const listing = (manifest: Manifest, provides: Provides) => ({
   description: manifest.description,
   id: manifest.id,
   name: manifest.name,
-  provides: { filetypes: [], icons: [], themes: [], ...provides },
+  provides: { icons: [], themes: [], ...provides },
   version: manifest.version,
 })
 
 const INDEX = {
-  extensions: [
-    listing(GO_EXTENSION, { filetypes: ['go'] }),
-    listing(NIM_EXTENSION, { extensions: ['.nim'], filetypes: ['nim'] }),
-  ],
-}
-
-const THEME_INDEX = {
   extensions: [
     listing(VESPER_EXTENSION, { themes: ['vesper'] }),
     listing(CATPPUCCIN_EXTENSION, {
@@ -136,9 +89,6 @@ beforeEach(() => {
     requested.push(String(url))
     const manifests: Record<string, unknown> = {
       catppuccin: CATPPUCCIN_EXTENSION,
-      go: GO_EXTENSION,
-      golint: GOLINT_EXTENSION,
-      nim: NIM_EXTENSION,
       vesper: VESPER_EXTENSION,
     }
     const served = Object.entries(manifests).find(([id]) =>
@@ -163,7 +113,7 @@ afterEach(() => {
   loadExtensions(process.env.XDG_CONFIG_HOME!)
 })
 
-function install(manifest: unknown, id = 'go') {
+function install(manifest: unknown, id: string) {
   mkdirSync(join(EXTENSIONS_DIR, id), { recursive: true })
   writeFileSync(
     join(EXTENSIONS_DIR, id, 'extension.json'),
@@ -171,130 +121,8 @@ function install(manifest: unknown, id = 'go') {
   )
 }
 
-test('a file whose language has no server offers the extension, and installs it', async () => {
-  const dir = fixture({ 'main.go': 'package main\n' })
-  const t = await launch(dir, { extensionUpdates: true, lsp: true })
-  await openFile(t, 'main.go')
-
-  await untilFrame(t, 'No language server')
-  const frame = t.captureCharFrame()
-  expect(frame).toContain('druk-no-such-gopls')
-  expect(frame).toContain('Extension available')
-
-  await settle(t)
-  t.mockInput.pressEnter()
-  await untilFrame(t, 'druk-no-such-gopls is not installed, or not on PATH')
-  expect(
-    JSON.parse(
-      readFileSync(join(EXTENSIONS_DIR, 'go', 'extension.json'), 'utf-8')
-    )
-  ).toEqual(GO_EXTENSION)
-})
-
-test('a linter serving the language is not the extension offered for it', async () => {
-  catalog = {
-    extensions: [
-      {
-        categories: ['lsp'],
-        description:
-          'lint diagnostics beside whatever server is serving the file',
-        id: 'golint',
-        name: 'GoLint',
-        provides: { filetypes: ['go'], icons: [], themes: [] },
-        version: '1.0.0',
-      },
-      { ...INDEX.extensions[0], categories: ['language', 'lsp'] },
-    ],
-  }
-  const dir = fixture({ 'main.go': 'package main\n' })
-  const t = await launch(dir, { extensionUpdates: true, lsp: true })
-  await openFile(t, 'main.go')
-
-  await untilFrame(t, 'No language server')
-  expect(t.captureCharFrame()).toContain('Install Go?')
-})
-
-test('a file no installed extension can name is matched by its extension', async () => {
-  const dir = fixture({ 'main.nim': 'proc main() = discard\n' })
-  const t = await launch(dir, { extensionUpdates: true, lsp: true })
-  await openFile(t, 'main.nim')
-
-  await untilFrame(t, 'No language server for .nim')
-  expect(t.captureCharFrame()).toContain('Install Nim?')
-})
-
-test('a linter serving the file alone still offers the language', async () => {
-  install(GOLINT_EXTENSION, 'golint')
-  const dir = fixture({ 'main.go': 'package main\n' })
-  loadExtensions(dir)
-  const t = await launch(dir, { extensionUpdates: true, lsp: true })
-  await openFile(t, 'main.go')
-
-  await untilFrame(t, 'No language server for go')
-  expect(t.captureCharFrame()).toContain('Install Go?')
-})
-
-test('a catalog that arrives later still gets the question', async () => {
-  catalog = null
-  const dir = fixture({ 'main.go': 'package main\n' })
-  const t = await launch(dir, { extensionUpdates: true, lsp: true })
-  await openFile(t, 'main.go')
-  await settle(t, 200)
-  expect(t.captureCharFrame()).not.toContain('No language server')
-
-  catalog = INDEX
-  await runCommand(t, 'Check for extension updates')
-  await untilFrame(t, 'Extension market')
-  await press(t, (input) => input.typeText('x'))
-  await untilFrame(t, 'No language server for go')
-})
-
-test('a server the user turned off raises no offer', async () => {
-  catalog = {
-    extensions: [
-      {
-        categories: ['lsp'],
-        description: 'lint diagnostics',
-        id: 'golint',
-        name: 'GoLint',
-        provides: { filetypes: ['go'], icons: [], themes: [] },
-        version: '1.0.0',
-      },
-    ],
-  }
-  install(GO_EXTENSION)
-  const dir = fixture({ 'main.go': 'package main\n' })
-  loadExtensions(dir)
-  const t = await launch(dir, {
-    extensionUpdates: true,
-    lsp: true,
-    lspServers: { go: [] },
-  })
-  await openFile(t, 'main.go')
-  await settle(t, 200)
-
-  expect(t.captureCharFrame()).not.toContain('No language server')
-})
-
-test('declining is remembered, and asks again for no other file of that language', async () => {
-  const dir = fixture({
-    'main.go': 'package main\n',
-    'other.go': 'package other\n',
-  })
-  const t = await launch(dir, { extensionUpdates: true, lsp: true })
-  await openFile(t, 'main.go')
-  await untilFrame(t, 'No language server')
-
-  await pressEscape(t)
-  expect(t.captureCharFrame()).not.toContain('No language server')
-
-  await openFile(t, 'other.go')
-  await settle(t, 200)
-  expect(t.captureCharFrame()).not.toContain('No language server')
-})
-
 test('an installed extension with a newer version in the market updates itself at startup', async () => {
-  install({ ...GO_EXTENSION, version: '1.0.0' })
+  install({ ...VESPER_EXTENSION, version: '1.0.0' }, 'vesper')
   const dir = fixture({ 'a.ts': 'const a = 1\n' })
   loadExtensions(dir)
   const t = await launch(
@@ -304,44 +132,22 @@ test('an installed extension with a newer version in the market updates itself a
     { checkUpdates: true }
   )
 
-  await untilFrame(t, 'Updated Go to 1.1.0')
+  await untilFrame(t, 'Updated Vesper to 1.1.0')
   expect(
     JSON.parse(
-      readFileSync(join(EXTENSIONS_DIR, 'go', 'extension.json'), 'utf-8')
+      readFileSync(join(EXTENSIONS_DIR, 'vesper', 'extension.json'), 'utf-8')
     )
-  ).toEqual(GO_EXTENSION)
-})
-
-test('a built-in is never an update, however new the market copy', async () => {
-  catalog = {
-    extensions: [
-      {
-        description: 'TypeScript and friends',
-        id: 'typescript',
-        name: 'TypeScript',
-        provides: { filetypes: ['typescript'], icons: [], themes: [] },
-        version: '9.9.9',
-      },
-    ],
-  }
-  const dir = fixture({ 'a.ts': 'const a = 1\n' })
-  const t = await launch(dir, { extensionUpdates: true })
-
-  await runCommand(t, 'Check for extension updates')
-  await untilFrame(t, 'Extension market: 1 extension')
-  await runCommand(t, 'Check for extension updates')
-  await untilFrame(t, 'Every extension is up to date')
+  ).toEqual(VESPER_EXTENSION)
 })
 
 test('the market is not touched when the setting is off', async () => {
-  const dir = fixture({ 'main.go': 'package main\n' })
+  const dir = fixture({ 'a.ts': 'const a = 1\n' })
   const t = await launch(
     dir,
-    { extensionUpdates: false, lsp: true },
+    { extensionUpdates: false },
     {},
     { checkUpdates: true }
   )
-  await openFile(t, 'main.go')
   await settle(t, 200)
 
   expect(requested.filter((url) => url.includes('extensions'))).toEqual([])
@@ -362,11 +168,11 @@ test('the extensions page lists the market and installs from it', async () => {
   await runCommand(t, 'Check for extension updates')
   await untilFrame(t, 'Extension market: 2 extensions')
 
-  await openMarketRow(t, 'gopls')
+  await openMarketRow(t, 'dark palette')
   await untilFrame(t, 'Extension available')
   await settle(t)
   t.mockInput.pressEnter()
-  await untilFrame(t, 'Installed Go 1.1.0')
+  await untilFrame(t, 'Installed Vesper 1.1.0')
 })
 
 test('the panel lists the whole market, not only what was searched for', async () => {
@@ -381,13 +187,14 @@ test('the panel lists the whole market, not only what was searched for', async (
   const idle = t.captureCharFrame()
   expect(idle).toContain('INSTALLED')
   expect(idle).toContain('AVAILABLE')
-  expect(idle).toContain('Go')
+  expect(idle).toContain('Vesper')
+  expect(idle).toContain('Catppuccin')
 
   await press(t, (input) => input.typeText('/'))
-  await press(t, (input) => input.typeText('gopls'))
+  await press(t, (input) => input.typeText('dark palette'))
   const searched = t.captureCharFrame()
   expect(searched).toContain('AVAILABLE')
-  expect(searched).toContain('Go')
+  expect(searched).toContain('Vesper')
 
   await pressEscape(t)
   expect(t.captureCharFrame()).toContain('AVAILABLE')
@@ -404,7 +211,7 @@ test('opening the panel refetches a catalog the cache still calls fresh', async 
 
   await runCommand(t, 'Extensions panel')
   await untilFrame(t, 'AVAILABLE')
-  expect(t.captureCharFrame()).toContain('Go')
+  expect(t.captureCharFrame()).toContain('Vesper')
   expect(requested.filter((url) => url.endsWith('index.json'))).toHaveLength(1)
 
   await runCommand(t, 'Extensions panel')
@@ -418,10 +225,10 @@ test('a search that matches most of a big market says what it left out', async (
   const t = await launch(dir, { extensionUpdates: true }, { height: 40 })
   catalog = {
     extensions: Array.from({ length: 120 }, (_, at) => ({
-      description: 'a language pack',
+      description: 'a palette pack',
       id: `pack${at}`,
       name: `Pack ${at}`,
-      provides: { filetypes: [`x${at}`], icons: [], themes: [] },
+      provides: { icons: [], themes: [`x${at}`] },
       version: '1.0.0',
     })),
   }
@@ -440,36 +247,17 @@ test('a search that matches most of a big market says what it left out', async (
   expect(t.captureCharFrame()).toContain('+70 more matches')
 })
 
-test('installing a language extension teaches druk the language, extension and all', async () => {
-  const dir = fixture({ 'a.nim': 'proc main = discard\n' })
-  const t = await launch(dir, { extensionUpdates: true })
-
-  await openFile(t, 'a.nim')
-  expect(t.captureCharFrame()).not.toContain(' nim ')
-
-  await runCommand(t, 'Check for extension updates')
-  await untilFrame(t, 'Extension market')
-  await openMarketRow(t, 'Nim')
-  await untilFrame(t, 'Extension available')
-  await settle(t)
-  t.mockInput.pressEnter()
-  await untilFrame(t, 'Installed Nim 1.0.0')
-
-  await openFile(t, 'a.nim')
-  await untilFrame(t, ' nim ')
-})
-
 test('the search answers a kind, not only a name', async () => {
   const dir = fixture({ 'a.ts': 'const a = 1\n' })
   const t = await launch(dir, { extensionUpdates: true }, { height: 40 })
   catalog = {
     extensions: [
       {
-        categories: ['language', 'lsp'],
-        description: 'gopls',
-        id: 'go',
-        name: 'Go',
-        provides: { filetypes: ['go'], icons: [], themes: [] },
+        categories: ['icons'],
+        description: 'glyphs',
+        id: 'seti',
+        name: 'Seti',
+        provides: { icons: ['seti'], themes: [] },
         version: '1.1.0',
       },
       {
@@ -477,7 +265,7 @@ test('the search answers a kind, not only a name', async () => {
         description: 'a palette',
         id: 'dracula',
         name: 'Dracula',
-        provides: { filetypes: [], icons: [], themes: ['dracula'] },
+        provides: { icons: [], themes: ['dracula'] },
         version: '1.0.0',
       },
     ],
@@ -491,31 +279,36 @@ test('the search answers a kind, not only a name', async () => {
   await press(t, (input) => input.typeText('theme'))
   const themes = t.captureCharFrame()
   expect(themes).toContain('Dracula')
-  expect(themes).not.toContain('Go 1.1.0')
+  expect(themes).not.toContain('Seti')
 
   await pressEscape(t)
   await press(t, (input) => input.typeText('/'))
-  await press(t, (input) => input.typeText('lsp'))
-  const servers = t.captureCharFrame()
-  expect(servers).toContain('Go')
-  expect(servers).not.toContain('Dracula')
+  await press(t, (input) => input.typeText('icons'))
+  const icons = t.captureCharFrame()
+  expect(icons).toContain('Seti')
+  expect(icons).not.toContain('Dracula')
 })
 
 test('a kind search reaches what is installed too', async () => {
+  install(VESPER_EXTENSION, 'vesper')
+  install(
+    { ...CATPPUCCIN_EXTENSION, id: 'glyphs', name: 'Glyphs', themes: [] },
+    'glyphs'
+  )
   const dir = fixture({ 'a.ts': 'const a = 1\n' })
+  loadExtensions(dir)
   const t = await launch(dir, {}, { height: 40 })
   await runCommand(t, 'Extensions panel')
   await settle(t)
 
   await press(t, (input) => input.typeText('/'))
-  await press(t, (input) => input.typeText('lsp'))
+  await press(t, (input) => input.typeText('icons'))
   const frame = t.captureCharFrame()
-  expect(frame).toContain('TypeScript')
-  expect(frame).not.toContain('Markdown')
+  expect(frame).toContain('Glyphs')
+  expect(frame).not.toContain('Vesper')
 })
 
 test('a theme extension offers to activate what it brought', async () => {
-  catalog = THEME_INDEX
   const dir = fixture({ 'a.ts': 'const a = 1\n' })
   const t = await launch(dir, { extensionUpdates: true }, { height: 40 })
 
@@ -536,7 +329,6 @@ test('a theme extension offers to activate what it brought', async () => {
 })
 
 test('several appearances are a choice, and declining changes nothing', async () => {
-  catalog = THEME_INDEX
   const dir = fixture({ 'a.ts': 'const a = 1\n' })
   const t = await launch(dir, { extensionUpdates: true }, { height: 40 })
 
@@ -558,20 +350,4 @@ test('several appearances are a choice, and declining changes nothing', async ()
   expect(JSON.parse(readFileSync(CONFIG_FILE, 'utf-8')).theme).not.toBe(
     'catppuccin-mocha'
   )
-})
-
-test('a language extension raises no such offer', async () => {
-  const dir = fixture({ 'a.nim': 'proc main = discard\n' })
-  const t = await launch(dir, { extensionUpdates: true }, { height: 40 })
-
-  await runCommand(t, 'Check for extension updates')
-  await untilFrame(t, 'Extension market')
-  await openMarketRow(t, 'Nim')
-  await untilFrame(t, 'Extension available')
-  await settle(t)
-  t.mockInput.pressEnter()
-
-  await untilFrame(t, 'Installed Nim 1.0.0')
-  await settle(t, 200)
-  expect(t.captureCharFrame()).not.toContain('Extension installed')
 })

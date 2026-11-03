@@ -1,5 +1,3 @@
-import { basename, extname } from 'node:path'
-
 import { createMemo, createSignal } from 'solid-js'
 
 import { unregisteredNames } from '../core/config'
@@ -20,7 +18,7 @@ import { extensions, EXTENSIONS_DIR } from '../extensions'
 import type { Extension } from '../extensions/types'
 import { iconThemeLabel } from '../icons'
 import { isThemeName, themeLabel } from '../themes'
-import type { PromptState } from './prompts'
+import type { PromptSlot } from './prompts'
 import type { Settings } from './settings'
 import type { Status } from './status'
 
@@ -31,7 +29,6 @@ function summarize(entry: MarketEntry): string {
   return countList([
     [entry.provides.themes.length, 'theme'],
     [entry.provides.icons.length, 'icon theme'],
-    [entry.provides.filetypes.length, 'language'],
   ])
 }
 
@@ -39,17 +36,15 @@ export function createMarket(deps: {
   rootDir: string
   settings: Settings
   status: Status
-  prompts: PromptState
-  onServersReload?: () => void
+  prompts: PromptSlot
   fetcher?: Fetcher
 }) {
-  const { rootDir, settings, status, prompts, onServersReload, fetcher } = deps
+  const { rootDir, settings, status, prompts, fetcher } = deps
 
   const [catalog, setCatalog] = createSignal<MarketEntry[]>(
     readCachedCatalog()?.extensions ?? []
   )
   const declined = new Set<string>()
-  const asked = new Set<string>()
   const fetched = new Map<string, Fetched & { ok: true }>()
 
   const registry = () => settings.config.extensionRegistry
@@ -58,9 +53,10 @@ export function createMarket(deps: {
     catalog().find((extension) => extension.id === id)
 
   const installedVersions = () =>
-    extensions()
-      .filter((extension) => !extension.builtin)
-      .map((extension) => ({ id: extension.id, version: extension.version }))
+    extensions().map((extension) => ({
+      id: extension.id,
+      version: extension.version,
+    }))
 
   const updates = createMemo(() =>
     updatesFor(installedVersions(), catalog(), isNewer)
@@ -122,7 +118,6 @@ export function createMarket(deps: {
       id,
       kind: 'installExtension',
       name: found.name,
-      runs: result.extension.servers.map((server) => server.command.join(' ')),
       summary: summarize(found),
       why,
     })
@@ -133,7 +128,6 @@ export function createMarket(deps: {
     quiet = false
   ): Promise<void> => {
     const updated: MarketEntry[] = []
-    let servers = false
     for (const { entry: found } of pending) {
       const result = await fetchExtension(found.id, {
         fetcher,
@@ -145,17 +139,13 @@ export function createMarket(deps: {
         }
         continue
       }
-      const error = await writeExtension(found.id, result, EXTENSIONS_DIR, {
-        fetcher,
-        registry: registry(),
-      })
+      const error = writeExtension(found.id, result, EXTENSIONS_DIR)
       if (error) {
         if (!quiet) {
           status.say(`Could not update ${found.id}: ${error}`, 'error')
         }
         continue
       }
-      servers ||= result.extension.servers.length > 0
       updated.push(found)
     }
     if (updated.length === 0) {
@@ -167,10 +157,6 @@ export function createMarket(deps: {
         ? `Updated ${updated[0]!.name} to ${updated[0]!.version}`
         : `Updated ${updated.length} extensions`
     )
-    // After the status line: the restart re-syncs open documents and would overwrite it.
-    if (servers) {
-      onServersReload?.()
-    }
   }
 
   const appearancesOf = (installed: Extension) => [
@@ -225,37 +211,19 @@ export function createMarket(deps: {
     if (!result) {
       return
     }
-    const release = status.claimBusy({
-      label: `Installing ${result.extension.name}`,
-    })
-    void (async () => {
-      try {
-        const error = await writeExtension(id, result, EXTENSIONS_DIR, {
-          fetcher,
-          registry: registry(),
-        })
-        if (error) {
-          status.say(`Could not install ${id}: ${error}`, 'error')
-          return
-        }
-        const load = settings.reloadExtensions()
-        const installed = load.extensions.find(
-          (extension) => extension.id === id
-        )
-        status.say(
-          `Installed ${installed?.name ?? id} ${installed?.version ?? ''}`.trim()
-        )
-        // After the status line: the restart re-syncs open documents and would overwrite it.
-        if (result.extension.servers.length > 0) {
-          onServersReload?.()
-        }
-        if (installed) {
-          offerActivation(installed)
-        }
-      } finally {
-        release()
-      }
-    })()
+    const error = writeExtension(id, result, EXTENSIONS_DIR)
+    if (error) {
+      status.say(`Could not install ${id}: ${error}`, 'error')
+      return
+    }
+    const load = settings.reloadExtensions()
+    const installed = load.extensions.find((extension) => extension.id === id)
+    status.say(
+      `Installed ${installed?.name ?? id} ${installed?.version ?? ''}`.trim()
+    )
+    if (installed) {
+      offerActivation(installed)
+    }
   }
 
   const decline = (id: string): void => {
@@ -269,11 +237,6 @@ export function createMarket(deps: {
   }
 
   const remove = (id: string): void => {
-    const installed = extensions().find((extension) => extension.id === id)
-    if (installed?.builtin) {
-      status.say(`"${id}" ships with druk — disable it instead`, 'warn')
-      return
-    }
     const error = removeFromDisk(id, EXTENSIONS_DIR)
     if (error) {
       status.say(`Could not remove ${id}: ${error}`, 'error')
@@ -309,56 +272,6 @@ export function createMarket(deps: {
       return
     }
     await applyUpdates(pending)
-  }
-
-  const suggestForFiletype = (
-    path: string,
-    filetype: string | undefined
-  ): void => {
-    if (!settings.config.extensionUpdates || !settings.config.lsp) {
-      return
-    }
-    const name = basename(path).toLowerCase()
-    const key = filetype ?? (extname(name) || name)
-    // Marked before the await: `clientsFor` asks on every sync of every open document.
-    if (asked.has(key)) {
-      return
-    }
-    asked.add(key)
-    void (async () => {
-      await ready()
-      if (catalog().length === 0) {
-        asked.delete(key)
-        return
-      }
-      const claims = (extension: MarketEntry) =>
-        extension.provides.extensions.find((ext) =>
-          name.endsWith(ext.toLowerCase())
-        )
-      const serving = catalog().filter((extension) =>
-        filetype
-          ? extension.provides.filetypes.includes(filetype)
-          : claims(extension)
-      )
-      // A linter claims the filetype too: prefer a language extension to the alphabetical first.
-      const found =
-        serving.find((extension) =>
-          extension.categories.includes('language')
-        ) ?? serving[0]
-      if (!found || declined.has(found.id)) {
-        return
-      }
-      if (extensions().some((extension) => extension.id === found.id)) {
-        return
-      }
-      declined.add(found.id)
-      const label = filetype ?? claims(found)
-      await offer(
-        found.id,
-        `No language server for ${label}. Install ${found.name}?`,
-        true
-      )
-    })()
   }
 
   const suggestMissingNames = (): void => {
@@ -406,7 +319,6 @@ export function createMarket(deps: {
     ready,
     refresh,
     remove,
-    suggestForFiletype,
     updateAll,
     updates,
   }

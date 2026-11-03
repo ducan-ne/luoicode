@@ -4,6 +4,7 @@ import { createEffect, createMemo, on, Show } from 'solid-js'
 import type { ReviewNote } from '../core/review'
 import { plural } from '../core/text'
 import { ui } from '../themes'
+import { rowHeight } from './density'
 import { useHover, useHoverKey } from './hover'
 import { createScrollList, rowBg } from './list'
 import { Panel, PanelHeader } from './PanelHeader'
@@ -40,7 +41,7 @@ export function ReviewPanel(props: ReviewPanelProps) {
     Math.max(0, Math.min(props.cursor, props.rows.length - 1))
   )
 
-  const list = createScrollList(() => props.rows.length, 'review')
+  const list = createScrollList(() => props.rows.length, 'review', rowHeight)
   const collapse = useHover()
   const rowHover = useHoverKey<number>()
 
@@ -52,7 +53,7 @@ export function ReviewPanel(props: ReviewPanelProps) {
 
   return (
     <Panel width={props.width} onFocus={props.onFocus}>
-      <PanelHeader title="Review" width={props.width} focused={props.focused}>
+      <PanelHeader>
         <Show
           when={props.rows.some((row) => row.kind === 'file' && !row.collapsed)}
         >
@@ -94,7 +95,7 @@ export function ReviewPanel(props: ReviewPanelProps) {
           const room = () => props.width - label().length - indentOf(row) - 2
           return (
             <box
-              height={1}
+              height={rowHeight()}
               flexDirection="row"
               backgroundColor={bg()}
               onMouseDown={() => props.onActivate(index())}

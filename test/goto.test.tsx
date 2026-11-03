@@ -79,6 +79,34 @@ test('go to definition opens where the server points', async () => {
   await untilFrame(t, 'Ln 2, Col 7', LSP_WAIT)
 }, 30_000)
 
+test('Ctrl+click goes to the definition of the clicked symbol, wherever the caret was', async () => {
+  const dir = fixture({
+    'a.ts': 'const a = beta\n',
+    'def.ts': '// the declaration\nconst beta = 1\n',
+  })
+  const t = await launch(
+    dir,
+    servedBy(process.execPath, FAKE),
+    {},
+    { openFile: join(dir, 'a.ts') }
+  )
+  const row = t.captureCharFrame().split('\n')[1]!
+  const start = row.indexOf('const')
+  const beta = row.indexOf('beta')
+
+  await t.mockMouse.click(start, 1)
+  await settle(t, 400)
+  expect(t.captureCharFrame()).not.toContain('const beta = 1')
+  expect(t.captureCharFrame()).toContain('Ln 1, Col 1')
+
+  await t.mockMouse.click(beta + 1, 1, 0, { modifiers: { ctrl: true } })
+  await untilFrame(t, 'const beta = 1', LSP_WAIT)
+
+  await press(t, (input) => input.pressKey('z', { ctrl: true, meta: true }))
+  await untilFrame(t, 'const a = beta')
+  await untilFrame(t, `Ln 1, Col ${beta - start + 2}`)
+}, 30_000)
+
 test('go to definition with LSP off says why nothing happened', async () => {
   const dir = fixture({ 'a.ts': 'const a = 1\n' })
   const t = await launch(
@@ -243,6 +271,7 @@ test('a jump tints its landing row for a moment', async () => {
   await untilFrame(t, 'Ln 30, Col 1')
   const bg = (row: string) =>
     spansOf(t, row).find((span) => span.text.trim() === 'const')?.bg
+  await until(t, () => bg('const line31 = 31') !== undefined)
   const other = bg('const line31 = 31')
   expect(bg('const line29 = 29')).not.toBe(other)
   await until(t, () => bg('const line29 = 29') === other, 3000)
@@ -401,7 +430,7 @@ test('escape shuts the peek with the sidebar open', async () => {
     width: 100,
   })
   await openFile(t, 'a.ts')
-  await untilFrame(t, 'EXPLORER')
+  await untilFrame(t, 'DRUK-')
 
   await runCommand(t, 'Peek calls')
   await untilFrame(t, 'Calls · beta', LSP_WAIT)

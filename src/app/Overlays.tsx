@@ -20,6 +20,8 @@ import { CommitModal } from '../ui/CommitModal'
 import type { CommitFile } from '../ui/CommitModal'
 import { CompareFilter } from '../ui/CompareFilter'
 import { ConfirmModal } from '../ui/ConfirmModal'
+import { ContextMenu } from '../ui/ContextMenu'
+import type { MenuItem } from '../ui/ContextMenu'
 import { FilePicker } from '../ui/FilePicker'
 import { HelpOverlay } from '../ui/HelpOverlay'
 import { KeyPeek } from '../ui/KeyPeek'
@@ -130,6 +132,11 @@ export function createOverlays(deps: {
   const [problemsOpen, setProblemsOpen] = createSignal<ProblemsScope | null>(
     null
   )
+  const [menu, setMenu] = createSignal<{
+    x: number
+    y: number
+    items: MenuItem[]
+  } | null>(null)
   const overlay = createMemo(
     () =>
       !!(
@@ -144,7 +151,8 @@ export function createOverlays(deps: {
         branches.pick() ||
         comparison.basePick() ||
         comparison.filterOpen() ||
-        problemsOpen()
+        problemsOpen() ||
+        menu()
       )
   )
 
@@ -194,6 +202,7 @@ export function createOverlays(deps: {
     help,
     jumpTo,
     lastSearch,
+    menu,
     overlay,
     palette,
     peek,
@@ -205,6 +214,7 @@ export function createOverlays(deps: {
     searchOpensWith,
     selection,
     setHelp,
+    setMenu,
     setPalette,
     setPeek,
     setPicker,
@@ -299,6 +309,16 @@ export function OverlayStack(props: {
 
   return (
     <>
+      <Show when={overlays.menu()}>
+        {(menu: () => NonNullable<ReturnType<typeof overlays.menu>>) => (
+          <ContextMenu
+            x={menu().x}
+            y={menu().y}
+            items={menu().items}
+            onClose={() => overlays.setMenu(null)}
+          />
+        )}
+      </Show>
       <Show when={prompts.promptTitle()}>
         {(title: () => string) => (
           <PromptModal

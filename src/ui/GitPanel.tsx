@@ -11,6 +11,7 @@ import type {
 import { rowArea } from '../core/changeTree'
 import { iconFor } from '../icons'
 import { ui } from '../themes'
+import { rowHeight } from './density'
 import { MARKS, statusColor } from './FileTree'
 import { useHover, useHoverKey } from './hover'
 import { createScrollList, rowBg } from './list'
@@ -72,7 +73,7 @@ export function GitPanel(props: GitPanelProps) {
     Math.max(0, Math.min(props.cursor, props.rows.length - 1))
   )
 
-  const list = createScrollList(() => props.rows.length, 'git')
+  const list = createScrollList(() => props.rows.length, 'git', rowHeight)
   const message = useHover()
   const commit = useHover()
   const sync = useHover()
@@ -100,24 +101,22 @@ export function GitPanel(props: GitPanelProps) {
     <Panel width={props.width} onFocus={props.onFocus}>
       {/* A comparison base outranks the branch: every file it touches is marked. */}
       <PanelHeader
-        title="Source control"
-        width={props.width}
-        focused={props.focused}
+        lead={
+          <text
+            fg={props.base ? ui.accent : props.focused ? ui.text : ui.dim}
+            bg={ui.sidebarBg}
+            flexShrink={1}
+            wrapMode="none"
+            content={cut(
+              props.base ? `vs ${props.base}` : headline(),
+              Math.max(6, props.width - 6)
+            )}
+          />
+        }
       >
         <CollapseAll
           when={props.rows.some((row) => row.kind === 'dir' && !row.collapsed)}
           onPress={props.onCollapseAll}
-          gap
-        />
-        <text
-          fg={props.base ? ui.accent : props.focused ? ui.text : ui.dim}
-          bg={ui.sidebarBg}
-          flexShrink={0}
-          wrapMode="none"
-          content={cut(
-            props.base ? `vs ${props.base}` : headline(),
-            Math.max(6, props.width - 'SOURCE CONTROL'.length - 5)
-          )}
         />
       </PanelHeader>
       <Show when={props.inRepo && props.staging}>
@@ -258,7 +257,7 @@ export function GitPanel(props: GitPanelProps) {
               icon()?.color ?? (row.kind === 'file' ? ui.faint : ui.dim)
             return (
               <box
-                height={1}
+                height={rowHeight()}
                 flexDirection="row"
                 backgroundColor={bg()}
                 // Not stopped: the panel's own handler runs after this and focuses it.

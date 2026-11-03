@@ -3,10 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { MARKET_DIR } from '../scripts/extensions'
 import { problemFrom, problemsOn } from '../src/app/lsp'
 import type { Problem } from '../src/app/lsp'
-import { loadExtensions } from '../src/extensions'
 import {
   DEPRECATED_GROUP,
   styleIdForGroup,
@@ -16,7 +14,6 @@ import { spawnLspClient } from '../src/lsp/client'
 import { deprecationNote } from '../src/lsp/hover'
 import {
   availablePackageManagers,
-  downloadServer,
   installServer,
   installedCommand,
   removeServer,
@@ -158,8 +155,6 @@ describe('protocol mapping', () => {
     expect(isDeprecated({ ...at(0, 0), tags: [1, 2] })).toBe(true)
   })
 
-  loadExtensions(process.env.XDG_CONFIG_HOME!, [], MARKET_DIR)
-
   test('overrides replace a server command, and an empty one disables it', () => {
     expect(resolveServer('typescript', {})?.command[0]).toBe(
       'typescript-language-server'
@@ -174,21 +169,15 @@ describe('protocol mapping', () => {
       resolveServers('typescript', { typescript: [] }).map(
         (server) => server.id
       )
-    ).toEqual(['eslint', 'oxlint'])
+    ).toEqual(['oxlint'])
     expect(resolveServers('brainfuck', {})).toEqual([])
     expect(resolveServer(undefined, {})).toBeNull()
   })
 
   test('a language may have several servers, the language server first', () => {
     expect(resolveServers('typescript', {}).map((server) => server.id)).toEqual(
-      ['typescript', 'eslint', 'oxlint']
+      ['typescript', 'oxlint']
     )
-    const eslint = resolveServers('typescript', {}).find(
-      (server) => server.id === 'eslint'
-    )
-    expect(
-      (eslint?.settings as { validate?: string } | undefined)?.validate
-    ).toBe('on')
     const oxlint = resolveServers('typescript', {}).find(
       (server) => server.id === 'oxlint'
     )
@@ -205,24 +194,18 @@ describe('protocol mapping', () => {
     })
   })
 
-  test('elixir is served by expert, the official Elixir LSP', () => {
-    const resolved = resolveServer('elixir', {})
-    expect(resolved?.command).toEqual(['expert', '--stdio'])
-    const supported = [
-      'darwin-arm64',
-      'darwin-x64',
-      'linux-arm64',
-      'linux-x64',
-      'win32-x64',
-    ]
-    expect(resolved?.install?.kind).toBe(
-      supported.includes(`${process.platform}-${process.arch}`)
-        ? 'download'
-        : 'manual'
+  test('json, bash and rust are served too, rust-analyzer being the toolchain’s own', () => {
+    expect(resolveServer('jsonc', {})?.command[0]).toBe(
+      'vscode-json-language-server'
     )
-    expect(
-      resolveServer('elixir', { elixir: ['next-ls'] })?.install
-    ).toBeUndefined()
+    expect(resolveServer('bash', {})?.command).toEqual([
+      'bash-language-server',
+      'start',
+    ])
+    expect(resolveServer('rust', {})?.install).toEqual({
+      command: 'rustup component add rust-analyzer',
+      kind: 'manual',
+    })
   })
 
   test('install hints read as the command that installs the server', () => {
@@ -259,65 +242,6 @@ describe('installed servers', () => {
       join(bin, 'pyright-langserver'),
       '--stdio',
     ])
-    const downloaded = join(root, 'bin', 'expert')
-    mkdirSync(join(root, 'bin'), { recursive: true })
-    writeFileSync(downloaded, '')
-    expect(installedCommand(['expert', '--stdio'], root)).toEqual([
-      downloaded,
-      '--stdio',
-    ])
-  })
-
-  test('a release binary downloads into bin/ and reports HTTP errors', async () => {
-    const root = tempDir('druk-lsp-root-')
-    const server = Bun.serve({
-      fetch(req) {
-        if (req.url.endsWith('/missing')) {
-          return new Response('not here', { status: 404 })
-        }
-        return new Response('#!/bin/sh\necho hi\n')
-      },
-      port: 0,
-    })
-    try {
-      const base = `http://127.0.0.1:${server.port}`
-      expect(await downloadServer(`${base}/expert`, 'expert', root)).toBeNull()
-      const target = join(root, 'bin', 'expert')
-      expect(existsSync(target)).toBe(true)
-      expect(installedCommand(['expert', '--stdio'], root)).toEqual([
-        target,
-        '--stdio',
-      ])
-      expect(await downloadServer(`${base}/missing`, 'expert', root)).toBe(
-        'HTTP 404'
-      )
-    } finally {
-      server.stop()
-    }
-  }, 20_000)
-
-  test('a downloaded server is removed by deleting its binary', async () => {
-    const root = tempDir('druk-lsp-root-')
-    const target = join(root, 'bin', 'expert')
-    mkdirSync(join(root, 'bin'), { recursive: true })
-    writeFileSync(target, '')
-    expect(installedCommand(['expert'], root)).not.toBeNull()
-
-    expect(
-      await removeServer(
-        { kind: 'download', url: 'http://x/expert' },
-        'expert',
-        root
-      )
-    ).toBeNull()
-    expect(existsSync(target)).toBe(false)
-    expect(
-      await removeServer(
-        { kind: 'download', url: 'http://x/expert' },
-        'expert',
-        root
-      )
-    ).toBeNull()
   })
 
   test('a server druk never installed is refused rather than half-removed', async () => {

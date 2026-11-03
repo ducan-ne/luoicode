@@ -1,9 +1,8 @@
 export type ServerInstall =
   | { kind: 'npm'; packages: string[] }
   | { kind: 'manual'; command: string }
-  | { kind: 'download'; url: string }
 
-export type FetchableInstall = Exclude<ServerInstall, { kind: 'manual' }>
+export type FetchableInstall = Extract<ServerInstall, { kind: 'npm' }>
 
 export interface ServerSpec {
   id: string
@@ -14,30 +13,67 @@ export interface ServerSpec {
   settings?: unknown
 }
 
-let fromExtensions: ServerSpec[] = []
+const SCRIPT = [
+  'typescript',
+  'typescriptreact',
+  'javascript',
+  'javascriptreact',
+]
 
-export function registerServer(spec: ServerSpec): void {
-  fromExtensions = [
-    ...fromExtensions.filter((server) => server.id !== spec.id),
-    spec,
-  ]
-}
+const SERVERS: ServerSpec[] = [
+  {
+    command: ['typescript-language-server', '--stdio'],
+    filetypes: SCRIPT,
+    id: 'typescript',
+    install: {
+      kind: 'npm',
+      packages: ['typescript-language-server', 'typescript@5'],
+    },
+  },
+  {
+    command: ['oxlint', '--lsp'],
+    filetypes: SCRIPT,
+    id: 'oxlint',
+    install: { kind: 'npm', packages: ['oxlint'] },
+    settings: { run: 'onType' },
+  },
+  {
+    command: ['vscode-json-language-server', '--stdio'],
+    filetypes: ['json', 'jsonc'],
+    id: 'json',
+    install: { kind: 'npm', packages: ['vscode-langservers-extracted'] },
+    settings: {
+      json: {
+        schemas: [
+          {
+            fileMatch: ['bun.lock'],
+            schema: { allowComments: true, allowTrailingCommas: true },
+          },
+        ],
+        validate: { enable: true },
+      },
+    },
+  },
+  {
+    command: ['bash-language-server', 'start'],
+    filetypes: ['bash'],
+    id: 'bash',
+    install: { kind: 'npm', packages: ['bash-language-server'] },
+  },
+  {
+    command: ['rust-analyzer'],
+    filetypes: ['rust'],
+    id: 'rust',
+    install: { command: 'rustup component add rust-analyzer', kind: 'manual' },
+  },
+]
 
-export function clearExtensionServers(): void {
-  fromExtensions = []
-}
-
-// In load order; a later extension claiming an id replaces the earlier spec.
-export function servers(): ServerSpec[] {
-  return fromExtensions
-}
+// In order: the first server with an answer to a request is the one that serves it.
+export const servers = (): readonly ServerSpec[] => SERVERS
 
 export function installHint(install: ServerInstall): string {
   if (install.kind === 'npm') {
     return `npm i -g ${install.packages.join(' ')}`
-  }
-  if (install.kind === 'download') {
-    return `Download it from ${install.url}`
   }
   return install.command
 }

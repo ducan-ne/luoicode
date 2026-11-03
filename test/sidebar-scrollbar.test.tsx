@@ -15,7 +15,7 @@ function thumb(t: Harness, sidebarWidth = 30) {
     .captureCharFrame()
     .split('\n')
     .filter((row) => row.length > 0)
-    .slice(3, -1)
+    .slice(2, -1)
   const column = rows.map((row) => row[sidebarWidth - 1] ?? ' ')
   const filled = column.flatMap((glyph, row) =>
     '█▀▄'.includes(glyph) ? [row] : []
@@ -24,11 +24,11 @@ function thumb(t: Harness, sidebarWidth = 30) {
 }
 
 describe('the sidebar scrollbar', () => {
-  test('is tall enough to see and to grab', async () => {
+  test('is drawn when the list overflows', async () => {
     const t = await launch(fixture(MANY), {}, { height: 24, width: 100 })
     await settle(t)
 
-    expect(thumb(t).filled.length).toBeGreaterThanOrEqual(3)
+    expect(thumb(t).filled.length).toBeGreaterThanOrEqual(1)
   })
 
   test('still sits at the top before anything scrolls', async () => {

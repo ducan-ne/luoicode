@@ -5,18 +5,16 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import {
   fixture,
   launch,
-  loadMarketExtensions,
   press,
   pressEscape,
   runCommand,
   servedBy,
   settle,
   spansOf,
+  until,
   untilFrame,
   untilGone,
 } from './helpers'
-
-loadMarketExtensions()
 
 const FAKE = join(import.meta.dir, 'fixtures', 'fake-lsp.ts')
 
@@ -84,11 +82,9 @@ test('the panel paints the signature as code and names where the symbol comes fr
   await press(t, (input) => input.typeText('druk'))
   await untilFrame(t, '() => void', LSP_WAIT)
 
-  const spans = spansOf(t, '() => void')
-  const colorOf = (text: string) => spans.find((span) => span.text === text)?.fg
-  expect(colorOf('void')).toBeDefined()
-  expect(colorOf('()')).toBeDefined()
-  expect(colorOf('void')).not.toBe(colorOf('()'))
+  const colorOf = (text: string) =>
+    spansOf(t, '() => void').find((span) => span.text.includes(text))?.fg
+  await until(t, () => colorOf('void') !== colorOf('()'), LSP_WAIT)
 
   const rows = t
     .captureCharFrame()
@@ -214,7 +210,7 @@ test('the palette command triggers the menu, Escape dismisses it', async () => {
 test('the settings page carries the Autocomplete toggle', async () => {
   const dir = fixture({ 'a.ts': 'const a = 1\n' })
   // Tall: the page windows its rows and the server rows come last.
-  const t = await launch(dir, {}, { height: 50 })
+  const t = await launch(dir, {}, { height: 56 })
 
   await runCommand(t, 'Settings')
   await untilFrame(t, 'Autocomplete')

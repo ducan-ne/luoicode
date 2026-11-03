@@ -131,3 +131,42 @@ test('clicking an overflow counter opens the list of open tabs', async () => {
   await press(t, (input) => input.pressEnter())
   expect(t.captureCharFrame()).toContain('const a0 = 1')
 }, 20_000)
+
+test('Ctrl+Shift+W closes the other tabs and Ctrl+Opt+W still switches workspace', async () => {
+  const t = await launch(
+    fixture({ 'a.ts': 'const a = 1\n', 'b.ts': 'const b = 2\n', 'c.ts': '' }),
+    {},
+    {},
+    { kittyKeyboard: true }
+  )
+  await openFile(t, 'a.ts')
+  await openFile(t, 'c.ts')
+  await openFile(t, 'b.ts')
+
+  await press(t, (input) => input.pressKey('w', { ctrl: true, shift: true }))
+  const strip = t.captureCharFrame().split('\n')[0]!
+  expect(strip).toContain('b.ts')
+  expect(strip).not.toContain('a.ts')
+  expect(strip).not.toContain('c.ts')
+
+  await press(t, (input) => input.pressKey('w', { ctrl: true, meta: true }))
+  expect(t.captureCharFrame()).toContain('Switch workspace')
+})
+
+test('Ctrl+Shift+[ and ] step through the tabs', async () => {
+  const t = await launch(
+    fixture({ 'a.ts': 'const alpha = 1\n', 'b.ts': 'const beta = 2\n' }),
+    {},
+    {},
+    { kittyKeyboard: true }
+  )
+  await openFile(t, 'a.ts')
+  await openFile(t, 'b.ts')
+  await press(t, (input) => input.typeText(' '))
+  expect(t.captureCharFrame()).toContain('const beta')
+
+  await press(t, (input) => input.pressKeys(['\u001B[91;6u']))
+  expect(t.captureCharFrame()).toContain('const alpha')
+  await press(t, (input) => input.pressKeys(['\u001B[93;6u']))
+  expect(t.captureCharFrame()).toContain('const beta')
+})

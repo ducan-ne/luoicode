@@ -1,82 +1,112 @@
-import { createSignal } from 'solid-js'
-
 export interface Language {
-  // Must match OpenTUI's `pathToFiletype`.
   id: string
-  label?: string
-  // OpenTUI's own grammar — never ts/js: their queries gate captures behind `#lua-match?`.
-  bundled?: boolean
-  wasm?: string
-  query?: string
-  // Later entries win the characters they overlap.
-  patterns?: { group: string; re: RegExp }[]
+  label: string
+  // The @pierre/highlights lexer that paints it.
+  lexer: string
   // With the dot.
-  extensions?: string[]
+  extensions: string[]
   filenames?: string[]
-  filenamePattern?: RegExp
   lineComment?: string
 }
 
-const registry = new Map<string, Language>()
+const LANGUAGES: Language[] = [
+  {
+    extensions: ['.ts', '.mts', '.cts'],
+    id: 'typescript',
+    label: 'ts',
+    lexer: 'ts',
+    lineComment: '//',
+  },
+  {
+    extensions: ['.tsx'],
+    id: 'typescriptreact',
+    label: 'tsx',
+    lexer: 'tsx',
+    lineComment: '//',
+  },
+  {
+    extensions: ['.js', '.mjs', '.cjs'],
+    id: 'javascript',
+    label: 'js',
+    lexer: 'js',
+    lineComment: '//',
+  },
+  {
+    extensions: ['.jsx'],
+    id: 'javascriptreact',
+    label: 'jsx',
+    lexer: 'jsx',
+    lineComment: '//',
+  },
+  { extensions: ['.json'], id: 'json', label: 'json', lexer: 'json' },
+  {
+    extensions: ['.jsonc'],
+    filenames: ['bun.lock', 'tsconfig.json', 'jsconfig.json'],
+    id: 'jsonc',
+    label: 'jsonc',
+    lexer: 'jsonc',
+    lineComment: '//',
+  },
+  {
+    extensions: ['.md', '.markdown'],
+    id: 'markdown',
+    label: 'md',
+    lexer: 'markdown',
+  },
+  {
+    extensions: ['.sh', '.bash', '.zsh', '.ksh'],
+    filenames: [
+      '.bash_aliases',
+      '.bash_logout',
+      '.bash_profile',
+      '.bashrc',
+      '.kshrc',
+      '.profile',
+      '.zlogin',
+      '.zlogout',
+      '.zprofile',
+      '.zshenv',
+      '.zshrc',
+    ],
+    id: 'bash',
+    label: 'sh',
+    lexer: 'bash',
+    lineComment: '#',
+  },
+  {
+    extensions: ['.rs'],
+    id: 'rust',
+    label: 'rs',
+    lexer: 'rust',
+    lineComment: '//',
+  },
+]
 
-// A signal, not a counter: the bare `generation()` calls below are what make lookups reactive.
-const [generation, bump] = createSignal(0)
+const byId = new Map(LANGUAGES.map((language) => [language.id, language]))
 
-export function registerLanguage(language: Language): void {
-  registry.set(language.id, language)
-  bump(generation() + 1)
-}
+export const languages = (): readonly Language[] => LANGUAGES
 
-export function clearExtensionLanguages(): void {
-  registry.clear()
-  bump(generation() + 1)
-}
-
-export const languageGeneration = (): number => generation()
-
-export const languages = (): Language[] => {
-  generation()
-  return [...registry.values()]
-}
-
-export function languageFor(
+export const languageFor = (
   filetype: string | undefined
-): Language | undefined {
-  generation()
-  return filetype ? registry.get(filetype) : undefined
-}
+): Language | undefined => (filetype ? byId.get(filetype) : undefined)
 
-export function languageLabel(filetype: string): string {
-  return languageFor(filetype)?.label ?? filetype
-}
+export const languageLabel = (filetype: string): string =>
+  languageFor(filetype)?.label ?? filetype
 
-export function commentPrefix(
+export const commentPrefix = (
   filetype: string | undefined
-): string | undefined {
-  return languageFor(filetype)?.lineComment
-}
+): string | undefined => languageFor(filetype)?.lineComment
 
-export const vendoredLanguages = (): Language[] =>
-  languages().filter((language) => language.wasm && language.query)
-
-// Ordered: a whole name beats a pattern beats an extension (`bun.lock`, `.env.local`).
+// A whole name beats an extension: `tsconfig.json` is jsonc, not json.
 export function filetypeForName(name: string): string | undefined {
-  generation()
   const lower = name.toLowerCase()
-  for (const language of registry.values()) {
-    if (language.filenames?.some((entry) => entry.toLowerCase() === lower)) {
-      return language.id
-    }
+  const named = LANGUAGES.find((language) =>
+    language.filenames?.includes(lower)
+  )
+  if (named) {
+    return named.id
   }
-  for (const language of registry.values()) {
-    if (language.filenamePattern?.test(name)) {
-      return language.id
-    }
-  }
-  for (const language of registry.values()) {
-    if (language.extensions?.some((ext) => lower.endsWith(ext.toLowerCase()))) {
-      return language.id
-    }
-  }
-  return undefined
+  return LANGUAGES.find((language) =>
+    language.extensions.some((ext) => lower.endsWith(ext))
+  )?.id
 }

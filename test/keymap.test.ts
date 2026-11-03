@@ -34,26 +34,45 @@ const chord = (spelling: string): Chord => parseChord(spelling)!
 
 describe('chord spellings', () => {
   test('parses modifiers, aliases and function keys', () => {
-    expect(parseChord('Ctrl+S')).toEqual({ alt: false, ctrl: true, key: 's' })
+    expect(parseChord('Ctrl+S')).toEqual({
+      alt: false,
+      ctrl: true,
+      key: 's',
+      shift: false,
+    })
     expect(parseChord('ctrl+opt+k')).toEqual({
       alt: true,
       ctrl: true,
       key: 'k',
+      shift: false,
     })
-    expect(parseChord('F5')).toEqual({ alt: false, ctrl: false, key: 'f5' })
+    expect(parseChord('F5')).toEqual({
+      alt: false,
+      ctrl: false,
+      key: 'f5',
+      shift: false,
+    })
     expect(parseChord('Ctrl+PgUp')).toEqual({
       alt: false,
       ctrl: true,
       key: 'pageup',
+      shift: false,
     })
     expect(parseChord('Ctrl+←')).toEqual({
       alt: false,
       ctrl: true,
       key: 'left',
+      shift: false,
     })
-    for (const alt of ['alt', 'option', 'meta', 'cmd', 'shift']) {
+    for (const alt of ['alt', 'option', 'meta', 'cmd']) {
       expect(parseChord(`ctrl+${alt}+g`)?.alt).toBe(true)
     }
+    expect(parseChord('ctrl+shift+g')).toEqual({
+      alt: false,
+      ctrl: true,
+      key: 'g',
+      shift: true,
+    })
   })
 
   test('refuses what is not a chord', () => {
@@ -73,6 +92,7 @@ describe('chord spellings', () => {
     expect(formatChord(chord('ctrl+opt+k'), ALT)).toBe(`Ctrl+${ALT}+K`)
     expect(formatChord(chord('f1'), ALT)).toBe('F1')
     expect(formatChord(chord('ctrl+left'), ALT)).toBe('Ctrl+←')
+    expect(formatChord(chord('ctrl+shift+w'), ALT)).toBe('Ctrl+Shift+W')
   })
 })
 
@@ -90,7 +110,6 @@ describe('what may be bound', () => {
       'ctrl+m',
       'ctrl+j',
       'ctrl+h',
-      'ctrl+[',
       'ctrl+space',
     ]) {
       expect(bindingProblem(chord(spelling))).not.toBeNull()
@@ -113,6 +132,15 @@ describe('matching a key event', () => {
     expect(
       matchesChord(chord('ctrl+p'), event('p', { ctrl: true, option: true }))
     ).toBe(false)
+  })
+
+  test('Shift and Opt are different keys', () => {
+    const shifted = event('w', { ctrl: true, shift: true })
+    const opted = event('w', { ctrl: true, option: true })
+    expect(matchesChord(chord('ctrl+shift+w'), shifted)).toBe(true)
+    expect(matchesChord(chord('ctrl+shift+w'), opted)).toBe(false)
+    expect(matchesChord(chord('ctrl+opt+w'), shifted)).toBe(false)
+    expect(matchesChord(chord('ctrl+w'), shifted)).toBe(false)
   })
 
   test('Enter arrives under either name', () => {
@@ -199,7 +227,9 @@ describe('custom bindings', () => {
     expect(matchKeymap(keymap, event('b', { ctrl: true, option: true }))).toBe(
       'view.sidebar'
     )
-    expect(matchKeymap(keymap, event('b', { ctrl: true }))).toBeNull()
+    expect(
+      matchKeymap(keymap, event('b', { ctrl: true, shift: true }))
+    ).toBeNull()
     expect(matchKeymap(keymap, event('f7'))).toBe('tabs.prev')
     expect(matchKeymap(keymap, event('pageup', { ctrl: true }))).toBeNull()
     expect(keymap.display.get('view.sidebar')).toBe(`Ctrl+${ALT}+B`)
@@ -207,8 +237,8 @@ describe('custom bindings', () => {
   })
 
   test('a command with no default can be given one', () => {
-    const keymap = resolveKeymap({ 'git.commit': 'Ctrl+Opt+Q' })
-    expect(matchKeymap(keymap, event('q', { ctrl: true, option: true }))).toBe(
+    const keymap = resolveKeymap({ 'git.commit': 'Ctrl+Opt+V' })
+    expect(matchKeymap(keymap, event('v', { ctrl: true, option: true }))).toBe(
       'git.commit'
     )
     expect(keymap.conflicts).toEqual([])
@@ -231,11 +261,13 @@ describe('custom bindings', () => {
 
 describe('clashes', () => {
   test('a custom binding takes the chord from a default, and says so', () => {
-    const keymap = resolveKeymap({ 'git.commit': 'Ctrl+B' })
-    expect(matchKeymap(keymap, event('b', { ctrl: true }))).toBe('git.commit')
+    const keymap = resolveKeymap({ 'git.commit': 'Ctrl+Shift+B' })
+    expect(matchKeymap(keymap, event('b', { ctrl: true, shift: true }))).toBe(
+      'git.commit'
+    )
     expect(keymap.conflicts).toEqual([
       {
-        key: 'Ctrl+B',
+        key: 'Ctrl+Shift+B',
         loser: 'Show / hide sidebar',
         rejected: false,
         winner: 'Commit…',
@@ -290,7 +322,9 @@ describe('what the help table is told', () => {
   })
 
   test('a command that lost its key to someone else counts as changed', () => {
-    const overrides = keyOverrides(resolveKeymap({ 'git.commit': 'Ctrl+B' }))
+    const overrides = keyOverrides(
+      resolveKeymap({ 'git.commit': 'Ctrl+Shift+B' })
+    )
     expect(overrides['view.sidebar']).toEqual({
       changed: true,
       key: '',

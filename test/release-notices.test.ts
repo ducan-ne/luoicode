@@ -36,7 +36,7 @@ test('release artifacts carry the third-party notices', () => {
   const npm = join(dist, 'npm/druk')
   expect(existsSync(join(npm, 'THIRD_PARTY_NOTICES.md'))).toBe(true)
   const notice = readFileSync(join(npm, 'THIRD_PARTY_NOTICES.md'), 'utf-8')
-  expect(notice).toContain('tree-sitter')
+  expect(notice).toContain('@pierre/highlights')
   expect(notice).toContain('OpenTUI')
   expect(
     JSON.parse(readFileSync(join(npm, 'package.json'), 'utf-8')).files

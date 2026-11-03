@@ -6,7 +6,6 @@ import { isNewer } from '../core/update'
 import { contributionSummary, extensions } from '../extensions'
 import type { Extension } from '../extensions'
 import type { ExtensionRow } from '../ui/ExtensionsPanel'
-import type { Lsp } from './lsp'
 import type { Market } from './market'
 import type { PromptState } from './prompts'
 import type { Settings } from './settings'
@@ -22,10 +21,9 @@ export function createExtensionsPanel(deps: {
   settings: Settings
   market: Market
   status: Status
-  lsp: Lsp
   prompts: PromptState
 }) {
-  const { settings, market, status, lsp, prompts } = deps
+  const { settings, market, status, prompts } = deps
 
   const [collapsed, setCollapsed] = createSignal<Record<string, boolean>>({})
   const [cursor, setCursor] = createSignal(0)
@@ -47,26 +45,18 @@ export function createExtensionsPanel(deps: {
           .find((entry) => entry.id === extension.id)
         return {
           about: contributionSummary(extension),
-          builtin: extension.builtin,
           categories: extension.categories,
           disabled: extension.disabled,
           id: extension.id,
           keywords: [
             ...extension.themes.map((theme) => theme.id),
             ...extension.icons.map((icons) => icons.id),
-            ...extension.languages.map((language) => language.id),
-            ...extension.servers.flatMap((server) => [
-              server.id,
-              ...server.filetypes,
-            ]),
             ...extension.categories,
           ].join(' '),
           kind: 'installed' as const,
           label: extension.name,
           update:
-            latest &&
-            !extension.builtin &&
-            isNewer(latest.version, extension.version)
+            latest && isNewer(latest.version, extension.version)
               ? latest.version
               : null,
           version: extension.version,
@@ -89,7 +79,6 @@ export function createExtensionsPanel(deps: {
         keywords: [
           ...entry.provides.themes,
           ...entry.provides.icons,
-          ...entry.provides.filetypes,
           ...entry.categories,
         ].join(' '),
         kind: 'available' as const,
@@ -187,25 +176,10 @@ export function createExtensionsPanel(deps: {
     if (current?.kind !== 'installed') {
       return
     }
-    if (current.builtin) {
-      status.say(
-        `"${current.id}" ships with druk — turn it off instead`,
-        'warn'
-      )
-      return
-    }
-    const extension = extensions().find((entry) => entry.id === current.id)
     prompts.setPrompt({
       id: current.id,
       kind: 'uninstallExtension',
       name: current.label,
-      servers: (extension?.servers ?? [])
-        .map((server) => ({
-          id: server.id,
-          removable: lsp.removable(server.id),
-        }))
-        .filter((entry) => entry.removable !== null)
-        .map((entry) => ({ id: entry.id, name: entry.removable!.name })),
     })
   }
 

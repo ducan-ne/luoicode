@@ -368,7 +368,12 @@ test('a status mark outranks dimming, and ignoring never invents one', async () 
   writeFileSync(join(dir, 'a.ts'), 'changed\n')
 
   const t = await launch(dir)
-  await settle(t)
+  const fileRow = () =>
+    t
+      .captureCharFrame()
+      .split('\n')
+      .find((line) => line.includes('a.ts'))
+  await until(t, () => fileRow()?.includes('M') ?? false)
   const frame = t.captureCharFrame()
   expect(frame).toContain('dist')
   expect(frame.split('\n').find((row) => /\bdist\b/u.test(row))!).not.toMatch(

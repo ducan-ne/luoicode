@@ -1,14 +1,7 @@
 import { basename } from 'node:path'
 
-import type { ScrollBoxRenderable, TreeSitterClient } from '@opentui/core'
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  on,
-  onMount,
-  Show,
-} from 'solid-js'
+import type { ScrollBoxRenderable } from '@opentui/core'
+import { createEffect, createMemo, on, Show } from 'solid-js'
 
 import { BinaryFileError, readFile, sizeOf } from '../core/fs'
 import { isImagePath } from '../core/image'
@@ -47,13 +40,8 @@ const sizeLabel = (bytes: number) =>
     : `${Math.round(bytes / 1024)} KB`
 
 export function PreviewPane(props: PreviewPaneProps) {
-  // `<code>`'s default client would be a second, empty one with no vendored grammars.
-  const [client, setClient] = createSignal<
-    TreeSitterClient | null | undefined
-  >()
-  onMount(async () => {
-    setClient(await highlightClient())
-  })
+  // Without it the renderable starts OpenTUI's own tree-sitter worker.
+  const client = highlightClient()
 
   // Keyed on the painted theme: the style table is rebuilt when the palette changes.
   const style = createMemo(
@@ -162,7 +150,7 @@ export function PreviewPane(props: PreviewPaneProps) {
             content={text() ?? ''}
             filetype={filetypeForPath(props.path)}
             syntaxStyle={style()}
-            treeSitterClient={client() ?? undefined}
+            treeSitterClient={client}
             wrapMode="word"
             fg={ui.text}
             bg={ui.solidBg}

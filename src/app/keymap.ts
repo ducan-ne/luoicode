@@ -1,5 +1,3 @@
-import type { KeyEvent } from '@opentui/core'
-
 import {
   bindingProblem,
   chordId,
@@ -7,7 +5,7 @@ import {
   matchesChord,
   parseChord,
 } from '../core/keybindings'
-import type { Chord } from '../core/keybindings'
+import type { Chord, ChordKey } from '../core/keybindings'
 import { ALT } from '../ui/keys'
 
 export interface Bindable {
@@ -18,9 +16,11 @@ export interface Bindable {
 }
 
 // Every id needs a handler in `keyboard.ts`; order is the precedence between two custom bindings.
+// Ctrl+Shift needs the kitty protocol, without which it arrives as plain Ctrl: the Opt form stays as `also`.
 export const BINDABLE: Bindable[] = [
   {
-    defaults: ['F1', `Ctrl+${ALT}+P`],
+    also: [`Ctrl+${ALT}+P`],
+    defaults: ['F1', 'Ctrl+Shift+P'],
     id: 'palette',
     label: 'Command palette',
   },
@@ -34,14 +34,24 @@ export const BINDABLE: Bindable[] = [
     label: 'Save without formatting',
   },
   { defaults: ['Ctrl+G'], id: 'goto', label: 'Go to line…' },
-  { defaults: ['F12'], id: 'goto.definition', label: 'Go to definition' },
+  {
+    defaults: ['Ctrl+B', 'F12'],
+    id: 'goto.definition',
+    label: 'Go to definition',
+  },
   { defaults: [], id: 'goto.references', label: 'Find references' },
   { defaults: [], id: 'goto.implementation', label: 'Go to implementation' },
   { defaults: [], id: 'goto.typeDefinition', label: 'Go to type definition' },
   { defaults: [], id: 'goto.symbol', label: 'Go to symbol in file' },
-  { defaults: [`Ctrl+${ALT}+H`], id: 'goto.calls', label: 'Peek calls' },
   {
-    defaults: [`Ctrl+${ALT}+K`],
+    also: [`Ctrl+${ALT}+H`],
+    defaults: ['Ctrl+Shift+H'],
+    id: 'goto.calls',
+    label: 'Peek calls',
+  },
+  {
+    also: [`Ctrl+${ALT}+K`],
+    defaults: ['Ctrl+Shift+K'],
     id: 'goto.hover',
     label: 'Show documentation at cursor',
   },
@@ -51,27 +61,40 @@ export const BINDABLE: Bindable[] = [
     label: 'Go to symbol in project',
   },
   {
-    defaults: [`Ctrl+${ALT}+O`],
+    also: [`Ctrl+${ALT}+O`],
+    defaults: ['Ctrl+Shift+O'],
     id: 'goto.file',
     label: 'Open file under cursor',
   },
   { defaults: ['Ctrl+F'], id: 'find.file', label: 'Find in current file' },
   // Ctrl+R is vim's redo, which takes it back in normal mode — so it cannot be the advertised one.
   {
-    also: ['Ctrl+R'],
-    defaults: [`Ctrl+${ALT}+F`],
+    also: [`Ctrl+${ALT}+F`, 'Ctrl+R'],
+    defaults: ['Ctrl+Shift+F'],
     id: 'find.project',
     label: 'Find in project',
   },
   { defaults: [], id: 'find.replace', label: 'Replace in current file' },
   { defaults: [], id: 'find.replaceProject', label: 'Replace in project' },
-  { defaults: ['Ctrl+N'], id: 'file.new', label: 'New file' },
-  { defaults: [`Ctrl+${ALT}+N`], id: 'file.newDir', label: 'New folder' },
-  { defaults: [`Ctrl+${ALT}+C`], id: 'file.copyPath', label: 'Copy path' },
+  { defaults: ['Ctrl+N'], id: 'file.newScratch', label: 'New untitled file' },
+  { defaults: [], id: 'file.new', label: 'New file…' },
+  {
+    also: [`Ctrl+${ALT}+N`],
+    defaults: ['Ctrl+Shift+N'],
+    id: 'file.newDir',
+    label: 'New folder',
+  },
+  {
+    also: [`Ctrl+${ALT}+C`],
+    defaults: ['Ctrl+Shift+C'],
+    id: 'file.copyPath',
+    label: 'Copy path',
+  },
   { defaults: [], id: 'file.copyRelativePath', label: 'Copy relative path' },
   { defaults: ['Ctrl+W'], id: 'tabs.close', label: 'Close tab' },
   {
-    defaults: [`Ctrl+${ALT}+T`],
+    also: [`Ctrl+${ALT}+T`],
+    defaults: ['Ctrl+Shift+T'],
     id: 'tabs.reopen',
     label: 'Reopen closed tab',
   },
@@ -81,24 +104,34 @@ export const BINDABLE: Bindable[] = [
     id: 'tabs.switch',
     label: 'Switch to open tab',
   },
+  // Ctrl+Shift+[ is the Escape byte without the kitty protocol, as Ctrl+[ is.
   // No bare Ctrl+←/→ here: that is the textarea's word motion, the chord every editor
   // on Linux and Windows uses for it. Terminal.app, which delivers the Opt form as a
   // bare ctrl+arrow, is left with Ctrl+PgUp/PgDn.
   {
     also: ['Ctrl+PgUp'],
-    defaults: [`Ctrl+${ALT}+←`],
+    defaults: ['Ctrl+Shift+[', `Ctrl+${ALT}+←`],
     id: 'tabs.prev',
     label: 'Previous tab',
   },
   {
     also: ['Ctrl+PgDn'],
-    defaults: [`Ctrl+${ALT}+→`],
+    defaults: ['Ctrl+Shift+]', `Ctrl+${ALT}+→`],
     id: 'tabs.next',
     label: 'Next tab',
   },
-  { defaults: [`Ctrl+${ALT}+Z`], id: 'nav.back', label: 'Go back' },
-  { defaults: [`Ctrl+${ALT}+Y`], id: 'nav.forward', label: 'Go forward' },
-  { defaults: [], id: 'tabs.closeOthers', label: 'Close other tabs' },
+  // Ctrl+[ is the Escape byte without the kitty protocol, so the Opt chords stay as well.
+  { defaults: ['Ctrl+[', `Ctrl+${ALT}+Z`], id: 'nav.back', label: 'Go back' },
+  {
+    defaults: ['Ctrl+]', `Ctrl+${ALT}+Y`],
+    id: 'nav.forward',
+    label: 'Go forward',
+  },
+  {
+    defaults: ['Ctrl+Shift+W'],
+    id: 'tabs.closeOthers',
+    label: 'Close other tabs',
+  },
   { defaults: [], id: 'tabs.closeAll', label: 'Close all tabs' },
   {
     defaults: [`Ctrl+${ALT}+B`],
@@ -106,41 +139,66 @@ export const BINDABLE: Bindable[] = [
     label: 'Go to beginning of line',
   },
   {
-    defaults: [`Ctrl+${ALT}+D`],
+    also: [`Ctrl+${ALT}+D`],
+    defaults: ['Ctrl+Shift+D'],
     id: 'editor.deleteLine',
     label: 'Delete line',
   },
   {
-    defaults: [`Ctrl+${ALT}+L`],
+    also: [`Ctrl+${ALT}+L`],
+    defaults: ['Ctrl+Shift+L'],
     id: 'editor.format',
     label: 'Format document',
   },
   { defaults: [], id: 'editor.formatOpen', label: 'Format open files' },
   {
-    defaults: [`Ctrl+${ALT}+S`],
+    also: [`Ctrl+${ALT}+S`],
+    defaults: ['Ctrl+Shift+S'],
     id: 'editor.fold',
     label: 'Fold block at cursor',
   },
   {
-    defaults: [`Ctrl+${ALT}+E`],
+    also: [`Ctrl+${ALT}+E`],
+    defaults: ['Ctrl+Shift+E'],
     id: 'editor.unfold',
     label: 'Unfold block at cursor',
   },
   { defaults: [], id: 'editor.foldAll', label: 'Fold everything' },
   { defaults: [], id: 'editor.unfoldAll', label: 'Unfold everything' },
-  { defaults: ['Ctrl+B'], id: 'view.sidebar', label: 'Show / hide sidebar' },
   {
-    defaults: [`Ctrl+${ALT}+G`],
+    defaults: ['Ctrl+Shift+B'],
+    id: 'view.sidebar',
+    label: 'Show / hide sidebar',
+  },
+  {
+    also: [`Ctrl+${ALT}+G`],
+    defaults: ['Ctrl+Shift+G'],
     id: 'view.git',
     label: 'Source control panel',
   },
-  { defaults: [`Ctrl+${ALT}+R`], id: 'view.review', label: 'Review panel' },
   {
-    defaults: [`Ctrl+${ALT}+X`],
+    also: [`Ctrl+${ALT}+R`],
+    defaults: ['Ctrl+Shift+R'],
+    id: 'view.review',
+    label: 'Review panel',
+  },
+  {
+    also: [`Ctrl+${ALT}+X`],
+    defaults: ['Ctrl+Shift+X'],
     id: 'view.extensions',
     label: 'Extensions panel',
   },
+  {
+    defaults: [`${ALT}+R`],
+    id: 'file.revealInFileManager',
+    label: 'Reveal in file manager',
+  },
   { defaults: [], id: 'view.collapse', label: 'Collapse folders in sidebar' },
+  {
+    defaults: ['Ctrl+Shift+Q'],
+    id: 'tree.reveal',
+    label: 'Reveal open file in explorer',
+  },
   {
     defaults: [],
     id: 'tree.openBelow',
@@ -152,7 +210,8 @@ export const BINDABLE: Bindable[] = [
     label: 'Collapse folder and its subfolders',
   },
   {
-    defaults: [`Ctrl+${ALT}+M`],
+    also: [`Ctrl+${ALT}+M`],
+    defaults: ['Ctrl+Shift+M'],
     id: 'view.markdown',
     label: 'Markdown: rendered / source',
   },
@@ -176,12 +235,14 @@ export const BINDABLE: Bindable[] = [
   { defaults: [], id: 'git.openCommitWeb', label: 'Open commit on remote' },
   { defaults: [], id: 'git.pullRequest', label: 'Open pull request' },
   {
-    defaults: [`Ctrl+${ALT}+U`],
+    also: [`Ctrl+${ALT}+U`],
+    defaults: ['Ctrl+Shift+U'],
     id: 'git.conflictResolve',
     label: 'Resolve conflict at cursor',
   },
   {
-    defaults: [`Ctrl+${ALT}+J`],
+    also: [`Ctrl+${ALT}+J`],
+    defaults: ['Ctrl+Shift+J'],
     id: 'git.conflictNext',
     label: 'Next conflict',
   },
@@ -194,19 +255,25 @@ export const BINDABLE: Bindable[] = [
   },
   { defaults: [], id: 'git.acceptBoth', label: 'Accept both changes' },
   {
-    defaults: [`Ctrl+${ALT}+A`],
+    also: [`Ctrl+${ALT}+A`],
+    defaults: ['Ctrl+Shift+A'],
     id: 'review.note',
     label: 'Note this line for a review',
   },
   { defaults: [], id: 'problems.list', label: 'List problems' },
   {
-    defaults: [`Ctrl+${ALT}+I`],
+    also: [`Ctrl+${ALT}+I`],
+    defaults: ['Ctrl+Shift+I'],
     id: 'problems.detail',
     label: 'Show problem at cursor',
   },
   { defaults: ['F8'], id: 'problems.next', label: 'Next problem' },
-  // Shift and Opt are one bucket in `secondary`, so this answers to VS Code's Shift+F8 as well.
-  { defaults: [`${ALT}+F8`], id: 'problems.prev', label: 'Previous problem' },
+  {
+    also: [`${ALT}+F8`],
+    defaults: ['Shift+F8'],
+    id: 'problems.prev',
+    label: 'Previous problem',
+  },
   { defaults: [], id: 'problems.restart', label: 'Restart language servers' },
   {
     defaults: [`Ctrl+${ALT}+W`],
@@ -214,6 +281,12 @@ export const BINDABLE: Bindable[] = [
     label: 'Switch workspace…',
   },
   { defaults: [], id: 'workspace.open', label: 'Open folder…' },
+  {
+    defaults: ['Ctrl+\\'],
+    id: 'rex.openToSide',
+    label: 'Open file to the side',
+  },
+  { defaults: [], id: 'rex.terminal', label: 'Open terminal below' },
   { defaults: [], id: 'settings', label: 'Settings' },
   { defaults: [], id: 'help', label: 'Keyboard shortcuts' },
   { defaults: ['Ctrl+Q'], id: 'quit', label: 'Quit' },
@@ -334,7 +407,7 @@ export function resolveKeymap(custom: Record<string, string>): Keymap {
   return { chords, conflicts, custom: customIds, display, invalid }
 }
 
-export function matchKeymap(keymap: Keymap, key: KeyEvent): string | null {
+export function matchKeymap(keymap: Keymap, key: ChordKey): string | null {
   for (const [id, chords] of keymap.chords) {
     if (chords.some((chord) => matchesChord(chord, key))) {
       return id

@@ -14,6 +14,9 @@ import {
 } from './helpers'
 import type { Harness } from './helpers'
 
+// These walk the tree from the file just opened, which needs the tree to follow it.
+const REVEAL = { revealActiveFile: true }
+
 const PROJECT = {
   'alpha.ts': 'const alpha = 1\n',
   'lib/other.ts': 'const other = 1\n',
@@ -34,7 +37,7 @@ async function selectNth(t: Harness, steps: number) {
 describe('moving a file with x and p', () => {
   test('into a folder, with the tab following it', async () => {
     const dir = fixture(PROJECT)
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await open(t, 'alpha.ts')
     expect(t.captureCharFrame()).toContain('const alpha = 1')
 
@@ -54,7 +57,7 @@ describe('moving a file with x and p', () => {
 
   test('unsaved edits survive the move and save to the new path', async () => {
     const dir = fixture(PROJECT)
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await open(t, 'alpha.ts')
     await press(t, (input) => input.pressTab())
     await press(t, (input) => input.typeText('EDIT'))
@@ -75,7 +78,7 @@ describe('moving a file with x and p', () => {
 
   test('dropping onto a file means the folder that file is in', async () => {
     const dir = fixture(PROJECT)
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await selectNth(t, 2)
     await press(t, (input) => input.pressEnter())
     await settle(t)
@@ -91,7 +94,7 @@ describe('moving a file with x and p', () => {
 
   test('Esc cancels a pending cut', async () => {
     const dir = fixture(PROJECT)
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await selectNth(t, 3)
     await press(t, (input) => input.typeText('x'))
     await press(t, (input) => input.pressEscape())
@@ -109,7 +112,7 @@ describe('moving a file with x and p', () => {
 describe('moving a folder', () => {
   test('takes the tabs inside it along', async () => {
     const dir = fixture(PROJECT)
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await open(t, 'keep.ts')
     expect(t.captureCharFrame()).toContain('const keep = 1')
 
@@ -134,7 +137,7 @@ describe('moving a folder', () => {
 
   test('refuses to move into itself', async () => {
     const dir = fixture(PROJECT)
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await selectNth(t, 2)
     await press(t, (input) => input.typeText('x'))
     await press(t, (input) => input.typeText('p'))
@@ -146,7 +149,7 @@ describe('moving a folder', () => {
 
   test('refuses to move into a folder inside itself', async () => {
     const dir = fixture({ 'a/b/c.ts': 'x\n', 'other.ts': 'y\n' })
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await selectNth(t, 1)
     await press(t, (input) => input.pressEnter())
     await settle(t)
@@ -161,7 +164,7 @@ describe('moving a folder', () => {
 
   test('reports a name that is already taken instead of clobbering it', async () => {
     const dir = fixture({ 'one/dup.ts': 'first\n', 'two/dup.ts': 'second\n' })
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     await selectNth(t, 1)
     await press(t, (input) => input.pressEnter())
     await settle(t)
@@ -192,7 +195,7 @@ describe('clicking a row', () => {
 
   test('selects and opens it, and moves nothing', async () => {
     const dir = fixture(PROJECT)
-    const t = await launch(dir)
+    const t = await launch(dir, REVEAL)
     const row = rowOf(t, 'alpha.ts')
 
     await t.mockMouse.click(4, row)
@@ -210,7 +213,7 @@ test('a batch move takes the open tabs with it', async () => {
     'one.ts': 'const one = 1\n',
     'two.ts': 'const two = 2\n',
   })
-  const t = await launch(dir)
+  const t = await launch(dir, REVEAL)
 
   for (const name of ['one.ts', 'two.ts']) {
     await openFile(t, name)

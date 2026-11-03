@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import './core/assets'
-import { flagOutput, resolveTarget } from './core/cli'
+import { flagOutput, LAUNCH_MODES, resolveTarget } from './core/cli'
+import type { LaunchMode } from './core/cli'
 import { runUpgrade } from './core/upgrade'
 
 // Dynamic import: bundled statically, @opentui/core runs before ./core/assets sets OTUI_ASSET_ROOT.
@@ -16,8 +17,15 @@ if (process.argv[2] === 'update') {
   process.exit(await runUpgrade())
 }
 
-const diffs = process.argv[2] === 'diffs'
-const arg = process.argv[diffs ? 3 : 2]
+if (process.argv[2] === 'pane' && process.argv[3] && process.argv[4]) {
+  const { runPaneClient } = await import('./rex/paneClient')
+  process.exit(await runPaneClient(process.argv[3], process.argv[4]))
+}
+
+const mode = LAUNCH_MODES.includes(process.argv[2] ?? '')
+  ? (process.argv[2] as LaunchMode)
+  : undefined
+const arg = process.argv[mode ? 3 : 2]
 const target = resolveTarget(arg, process.cwd())
 if (!target) {
   process.stderr.write(`druk: no such file or directory: ${arg}\n`)
@@ -26,6 +34,6 @@ if (!target) {
 
 const { main } = await import('./main')
 await main(
-  diffs ? { ...target, col: null, line: null, openFile: null } : target,
-  diffs
+  mode ? { ...target, col: null, line: null, openFile: null } : target,
+  mode
 )

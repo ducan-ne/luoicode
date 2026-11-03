@@ -1,7 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 import { join } from 'node:path'
 
-import { fixture, launch, openFile, press, settle, untilFrame } from './helpers'
+import {
+  fixture,
+  launch,
+  openFile,
+  settle,
+  toggleSidebar,
+  untilFrame,
+} from './helpers'
 import type { Harness } from './helpers'
 
 const long = `${Array.from({ length: 400 }, (_, index) => `line ${index}`).join('\n')}\n`
@@ -21,7 +28,7 @@ async function openAlone(
 ) {
   const t = await launch(fixture({ [name]: content }), config)
   await openFile(t, name)
-  await press(t, (input) => input.pressKey('b', { ctrl: true }))
+  await toggleSidebar(t)
   await settle(t)
   return t
 }
@@ -78,7 +85,7 @@ describe('scrolling past the last line', () => {
       lspServers: { typescript: [process.execPath, TICK] },
     })
     await openFile(t, 'a.ts')
-    await press(t, (input) => input.pressKey('b', { ctrl: true }))
+    await toggleSidebar(t)
     await untilFrame(t, '● 1', 15_000)
     const top = await scrollToBottom(t)
     expect(top).toBeGreaterThan(395)

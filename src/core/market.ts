@@ -16,10 +16,6 @@ const TIMEOUT_MS = 2500
 
 const MAX_MANIFEST_BYTES = 512 * 1024
 
-const MAX_ASSET_BYTES = 8 * 1024 * 1024
-
-const ASSET_TIMEOUT_MS = 30_000
-
 const CATALOG_MAX_AGE_MS = 30 * 60 * 1000
 
 export interface MarketEntry {
@@ -30,8 +26,6 @@ export interface MarketEntry {
   provides: {
     themes: string[]
     icons: string[]
-    filetypes: string[]
-    extensions: string[]
   }
   categories: ExtensionCategory[]
 }
@@ -54,17 +48,6 @@ export function entryFor(extension: Extension): MarketEntry {
     id: extension.id,
     name: extension.name,
     provides: {
-      extensions: [
-        ...new Set(
-          extension.languages.flatMap((language) => language.extensions ?? [])
-        ),
-      ],
-      filetypes: [
-        ...new Set([
-          ...extension.languages.map((language) => language.id),
-          ...extension.servers.flatMap((server) => server.filetypes),
-        ]),
-      ],
       icons: extension.icons.map((theme) => theme.id),
       themes: extension.themes.map((entry) => entry.id),
     },
@@ -102,8 +85,6 @@ function parseEntry(raw: unknown): MarketEntry | null {
     id,
     name: typeof name === 'string' && name ? name : id,
     provides: {
-      extensions: ids(provides.extensions),
-      filetypes: ids(provides.filetypes),
       icons: ids(provides.icons),
       themes: ids(provides.themes),
     },
@@ -130,24 +111,6 @@ async function get(url: string, fetcher: Fetcher): Promise<string | null> {
     }
     const text = await res.text()
     return text.length > MAX_MANIFEST_BYTES ? null : text
-  } catch {
-    return null
-  }
-}
-
-async function getBytes(
-  url: string,
-  fetcher: Fetcher
-): Promise<Uint8Array | null> {
-  try {
-    const res = await fetcher(url, {
-      signal: AbortSignal.timeout(ASSET_TIMEOUT_MS),
-    })
-    if (!res.ok) {
-      return null
-    }
-    const bytes = new Uint8Array(await res.arrayBuffer())
-    return bytes.byteLength > MAX_ASSET_BYTES ? null : bytes
   } catch {
     return null
   }
@@ -237,32 +200,15 @@ export async function fetchExtension(
   return { body, extension, ok: true }
 }
 
-// Safe only while `parseManifest` collects paths inside the extension's own folder.
-export async function writeExtension(
+export function writeExtension(
   id: string,
   fetched: Fetched & { ok: true },
-  root: string,
-  options: { registry?: string; fetcher?: Fetcher } = {}
-): Promise<string | null> {
-  const { registry = MARKET_URL, fetcher = fetch } = options
+  root: string
+): string | null {
   const folder = extensionDir(id, root)
-  const files: [string, string | Uint8Array][] = [
-    ['extension.json', fetched.body],
-  ]
-  for (const asset of fetched.extension.assets) {
-    // Bytes, not text: decoding a grammar wasm as UTF-8 rewrites it.
-    const body = await getBytes(`${dir(registry)}${id}/${asset}`, fetcher)
-    if (body === null) {
-      return `${id}: could not fetch ${asset}`
-    }
-    files.push([asset, body])
-  }
   try {
-    for (const [name, body] of files) {
-      const path = join(folder, name)
-      mkdirSync(join(path, '..'), { recursive: true })
-      writeFileSync(path, body)
-    }
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, 'extension.json'), fetched.body)
     return null
   } catch (error) {
     return errorMessage(error)

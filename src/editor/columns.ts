@@ -1,5 +1,5 @@
 import { resolveRenderLib } from '@opentui/core'
-import type { WidthMethod } from '@opentui/core'
+import type { NativeContextHandle, WidthMethod } from '@opentui/core'
 
 const TAB_CELLS = 2
 
@@ -13,18 +13,20 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 const CACHE_LIMIT = 500
 const cache = new Map<string, Uint32Array>()
 
+let context: NativeContextHandle | null = null
+
 // The Zig core's own table, one width per grapheme cluster: a ZWJ emoji or a VS16 arrow is
 // measured the way the renderer will draw it rather than the way a vendored wcwidth would guess.
 function coreWidths(line: string, method: WidthMethod): number[] | null {
   try {
     const lib = resolveRenderLib()
-    const encoded = lib.encodeUnicode(line, method)
-    if (!encoded) {
-      return null
+    context ??= lib.createContext({ objectCapacity: 8, renderCellsMax: 1 })
+    const unicode = lib.createContextUnicode(context, line, method)
+    try {
+      return lib.getContextUnicode(context, unicode).map((cell) => cell.width)
+    } finally {
+      lib.destroyContextUnicode(context, unicode)
     }
-    const widths = encoded.data.map((cell) => cell.width)
-    lib.freeUnicode(encoded)
-    return widths
   } catch {
     // No native library (a unit test without a renderer): one cell per cluster is the old count.
     return null

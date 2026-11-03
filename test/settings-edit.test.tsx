@@ -22,7 +22,7 @@ const saved = () => JSON.parse(readFileSync(CONFIG_FILE, 'utf-8'))
 const LATE_ROW = 15_000
 
 async function gotoRow(t: Harness, label: string) {
-  for (let step = 0; step < 40; step += 1) {
+  for (let step = 0; step < 60; step += 1) {
     const row = t
       .captureCharFrame()
       .split('\n')

@@ -18,6 +18,8 @@ export interface IconTheme {
   extensions: Record<string, IconEntry>
   folders: Record<string, IconEntry>
   foldersOpen: Record<string, IconEntry>
+  // Sidebar views by id: `files`, `git`, `review`, `extensions`.
+  views: Record<string, IconEntry>
 }
 
 export const NO_ICONS = 'none'
@@ -85,6 +87,7 @@ const unicode: IconTheme = {
     'package.json': entry('▤'),
     'readme.md': entry('¶'),
   },
+  views: {},
 }
 
 const BUILTIN_ICON_THEMES: IconTheme[] = [unicode]
@@ -132,6 +135,9 @@ export const isIconThemeName = (value: unknown): value is string =>
 // `.github`, `_test` and `__tests__` are the folder a theme spells `github` and `test`.
 const folderKey = (name: string): string =>
   name.replace(/^__(.+)__$/u, '$1').replace(/^[._-]+/u, '')
+
+export const viewIcon = (themeId: string, view: string): IconEntry | null =>
+  registry[themeId]?.views[view] ?? null
 
 export function iconFor(
   themeId: string,

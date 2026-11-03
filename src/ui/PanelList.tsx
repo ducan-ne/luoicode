@@ -26,12 +26,19 @@ export function PanelList<T>(props: {
       backgroundColor={ui.sidebarBg}
       scrollbarOptions={scrollbarOptions()}
     >
-      <box height={start()} flexShrink={0} backgroundColor={ui.sidebarBg} />
+      <box
+        height={start() * props.list.rowHeight()}
+        flexShrink={0}
+        backgroundColor={ui.sidebarBg}
+      />
       <For each={visible()}>
         {(row, at) => props.children(row, () => start() + at())}
       </For>
       <box
-        height={Math.max(0, props.items.length - props.list.window().end)}
+        height={
+          Math.max(0, props.items.length - props.list.window().end) *
+          props.list.rowHeight()
+        }
         flexShrink={0}
         backgroundColor={ui.sidebarBg}
       />

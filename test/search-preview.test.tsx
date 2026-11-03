@@ -85,7 +85,8 @@ describe('the search preview', () => {
     await until(t, () =>
       spans(t).some(
         (span) =>
-          span.text === 'const' && hex(span.fg) === syntaxTheme.keyword?.fg
+          span.text.trim() === 'const' &&
+          hex(span.fg) === syntaxTheme.keyword?.fg
       )
     )
   })

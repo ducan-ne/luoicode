@@ -3,6 +3,7 @@ import { createEffect, createMemo, on, Show } from 'solid-js'
 
 import type { ExtensionCategory } from '../extensions'
 import { ui } from '../themes'
+import { rowHeight } from './density'
 import { useHover, useHoverKey } from './hover'
 import { createScrollList, rowBg } from './list'
 import { Panel, PanelHeader } from './PanelHeader'
@@ -25,7 +26,6 @@ export type ExtensionRow =
       categories: ExtensionCategory[]
       update: string | null
       disabled: boolean
-      builtin: boolean
       about: string
     }
   | {
@@ -63,7 +63,11 @@ export function ExtensionsPanel(props: ExtensionsPanelProps) {
     Math.max(0, Math.min(props.cursor, props.rows.length - 1))
   )
 
-  const list = createScrollList(() => props.rows.length, 'extensions')
+  const list = createScrollList(
+    () => props.rows.length,
+    'extensions',
+    rowHeight
+  )
   const search = useHover()
   const rowHover = useHoverKey<number>()
 
@@ -92,18 +96,16 @@ export function ExtensionsPanel(props: ExtensionsPanelProps) {
   return (
     <Panel width={props.width} onFocus={props.onFocus}>
       <PanelHeader
-        title="Extensions"
-        width={props.width}
-        focused={props.focused}
-      >
-        <text
-          fg={props.focused ? ui.text : ui.dim}
-          bg={ui.sidebarBg}
-          flexShrink={0}
-          wrapMode="none"
-          content={`${props.installedCount} installed`}
-        />
-      </PanelHeader>
+        lead={
+          <text
+            fg={props.focused ? ui.text : ui.dim}
+            bg={ui.sidebarBg}
+            flexShrink={0}
+            wrapMode="none"
+            content={`${props.installedCount} installed`}
+          />
+        }
+      />
 
       {/* Always drawn, a real input only while typed into: two focused inputs split the typing. */}
       <box
@@ -159,7 +161,7 @@ export function ExtensionsPanel(props: ExtensionsPanelProps) {
               )
             return (
               <box
-                height={1}
+                height={rowHeight()}
                 flexDirection="row"
                 backgroundColor={bg()}
                 // Not stopped: the panel's own handler runs after this and focuses it.

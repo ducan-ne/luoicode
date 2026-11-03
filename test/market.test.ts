@@ -17,33 +17,36 @@ import {
 import type { Fetcher, MarketEntry } from '../src/core/market'
 import { isNewer } from '../src/core/update'
 import { loadExtensions } from '../src/extensions'
+import { themeFor } from '../src/themes'
 import { tempDir } from './temp'
 
 const REGISTRY = 'https://example.test/extensions/'
 
 const MANIFEST = {
-  description: 'nimlangserver',
-  id: 'nim',
-  languageServers: [
-    { command: ['nimlangserver'], filetypes: ['nim'], id: 'nim' },
+  description: 'a deep blue palette',
+  id: 'ocean',
+  name: 'Ocean',
+  themes: [
+    {
+      id: 'ocean',
+      name: 'Ocean',
+      syntax: {},
+      ui: Object.fromEntries(
+        Object.keys(themeFor('dark').ui).map((key) => [key, '#123456'])
+      ),
+    },
   ],
-  name: 'Nim',
   version: '1.2.0',
 }
 
 const INDEX = {
   extensions: [
     {
-      categories: ['language', 'lsp'],
-      description: 'nimlangserver',
-      id: 'nim',
-      name: 'Nim',
-      provides: {
-        extensions: ['.nim'],
-        filetypes: ['nim'],
-        icons: [],
-        themes: [],
-      },
+      categories: ['theme'],
+      description: 'a deep blue palette',
+      id: 'ocean',
+      name: 'Ocean',
+      provides: { icons: [], themes: ['ocean'] },
       version: '1.2.0',
     },
   ],
@@ -80,7 +83,7 @@ test('a malformed catalog row is dropped, not fatal', () => {
     description: '',
     id: 'ok',
     name: 'ok',
-    provides: { extensions: [], filetypes: [], icons: [], themes: [] },
+    provides: { icons: [], themes: [] },
     version: '1.0.0',
   })
 })
@@ -92,7 +95,7 @@ test('the catalog is read from the registry directory', async () => {
     serving({ [`${REGISTRY}index.json`]: INDEX }, seen)
   )
   expect(seen).toEqual([`${REGISTRY}index.json`])
-  expect(catalog?.map((entry) => entry.id)).toEqual(['nim'])
+  expect(catalog?.map((entry) => entry.id)).toEqual(['ocean'])
 })
 
 test('a registry that answers with nothing usable leaves no catalog', async () => {
@@ -112,34 +115,33 @@ test("druk's own registry is the default, and it is https", () => {
 
 test('a manifest is fetched from <registry><id>/extension.json and validated', async () => {
   const seen: string[] = []
-  const result = await fetchExtension('nim', {
-    fetcher: serving({ [`${REGISTRY}nim/extension.json`]: MANIFEST }, seen),
+  const result = await fetchExtension('ocean', {
+    fetcher: serving({ [`${REGISTRY}ocean/extension.json`]: MANIFEST }, seen),
     registry: REGISTRY,
   })
-  expect(seen).toEqual([`${REGISTRY}nim/extension.json`])
-  expect(result.ok && result.extension.servers[0]?.command).toEqual([
-    'nimlangserver',
-  ])
+  expect(seen).toEqual([`${REGISTRY}ocean/extension.json`])
+  expect(result.ok && result.extension.themes[0]?.id).toBe('ocean')
 })
 
 test('a manifest druk would reject is refused before anything is written', async () => {
   for (const body of [
-    { id: 'nim' },
+    { id: 'ocean' },
+    { ...MANIFEST, id: 'other' },
     {
-      id: 'other',
+      id: 'ocean',
       languageServers: [{ command: ['x'], filetypes: ['nim'], id: 'nim' }],
     },
     'not json at all',
   ]) {
-    const result = await fetchExtension('nim', {
-      fetcher: serving({ [`${REGISTRY}nim/extension.json`]: body }),
+    const result = await fetchExtension('ocean', {
+      fetcher: serving({ [`${REGISTRY}ocean/extension.json`]: body }),
       registry: REGISTRY,
     })
     expect(result.ok).toBe(false)
   }
 })
 
-async function fetchedOk(manifest: unknown, id = 'nim') {
+async function fetchedOk(manifest: unknown, id = 'ocean') {
   const result = await fetchExtension(id, {
     fetcher: serving({ [`${REGISTRY}${id}/extension.json`]: manifest }),
     registry: REGISTRY,
@@ -153,24 +155,18 @@ async function fetchedOk(manifest: unknown, id = 'nim') {
 test('a fetched manifest is written where loadExtensions finds it', async () => {
   const root = temp('extensions')
   const project = temp('project')
+  expect(writeExtension('ocean', await fetchedOk(MANIFEST), root)).toBeNull()
   expect(
-    await writeExtension('nim', await fetchedOk(MANIFEST), root)
-  ).toBeNull()
-  expect(
-    JSON.parse(readFileSync(join(root, 'nim', 'extension.json'), 'utf-8'))
+    JSON.parse(readFileSync(join(root, 'ocean', 'extension.json'), 'utf-8'))
   ).toEqual(MANIFEST)
 
   const load = loadExtensions(project, [], root)
   expect(load.problems).toEqual([])
-  expect(
-    load.extensions
-      .filter((extension) => !extension.builtin)
-      .map((extension) => extension.id)
-  ).toEqual(['nim'])
+  expect(load.extensions.map((extension) => extension.id)).toEqual(['ocean'])
 
-  expect(removeFromDisk('nim', root)).toBeNull()
-  expect(existsSync(join(root, 'nim'))).toBe(false)
-  expect(removeFromDisk('nim', root)).toBeNull()
+  expect(removeFromDisk('ocean', root)).toBeNull()
+  expect(existsSync(join(root, 'ocean'))).toBe(false)
+  expect(removeFromDisk('ocean', root)).toBeNull()
 })
 
 test('the cache survives a round trip and knows when it is old', () => {
@@ -180,7 +176,7 @@ test('the cache survives a round trip and knows when it is old', () => {
 
   writeCachedCatalog(INDEX.extensions as MarketEntry[], 1000, file)
   const cached = readCachedCatalog(file)
-  expect(cached?.extensions.map((entry) => entry.id)).toEqual(['nim'])
+  expect(cached?.extensions.map((entry) => entry.id)).toEqual(['ocean'])
   expect(isStale(cached, 1000 + 60_000)).toBe(false)
   expect(isStale(cached, 1000 + 31 * 60 * 1000)).toBe(true)
 })
@@ -188,13 +184,13 @@ test('the cache survives a round trip and knows when it is old', () => {
 test('only an installed extension with a lower version is an update', () => {
   const catalog = INDEX.extensions as MarketEntry[]
   expect(
-    updatesFor([{ id: 'nim', version: '1.1.0' }], catalog, isNewer)
+    updatesFor([{ id: 'ocean', version: '1.1.0' }], catalog, isNewer)
   ).toHaveLength(1)
   expect(
-    updatesFor([{ id: 'nim', version: '1.2.0' }], catalog, isNewer)
+    updatesFor([{ id: 'ocean', version: '1.2.0' }], catalog, isNewer)
   ).toEqual([])
   expect(
-    updatesFor([{ id: 'nim', version: '2.0.0' }], catalog, isNewer)
+    updatesFor([{ id: 'ocean', version: '2.0.0' }], catalog, isNewer)
   ).toEqual([])
   expect(updatesFor([], catalog, isNewer)).toEqual([])
 })

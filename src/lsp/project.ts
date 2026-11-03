@@ -93,18 +93,3 @@ export function projectCommand(
   }
   return null
 }
-
-export const VUE_TYPESCRIPT_PLUGIN = '@vue/typescript-plugin'
-
-// A *prefix*, not the package directory: tsserver appends `node_modules` to the location itself.
-export function vuePluginLocation(
-  rootDir: string,
-  installRoot: string
-): string | null {
-  const prefixes = [rootDir, installRoot]
-  return (
-    prefixes.find((prefix) =>
-      existsSync(join(prefix, 'node_modules', VUE_TYPESCRIPT_PLUGIN))
-    ) ?? null
-  )
-}

@@ -1,4 +1,4 @@
-import type { CliRenderer } from '@opentui/core'
+import type { CliRenderer, RawMouseEvent } from '@opentui/core'
 import { useRenderer } from '@opentui/solid'
 import { onCleanup } from 'solid-js'
 
@@ -38,14 +38,12 @@ export function allowSelectionIn(el: object): void {
   }
 }
 
-/** Both routes: the subprocess reaches this machine, OSC 52 the terminal the user sits at. */
 export function copyText(
   renderer: CliRenderer,
   text: string,
   say: (message: string) => void
 ) {
-  copyToClipboard(text)
-  renderer.copyToClipboardOSC52(text)
+  copyToClipboard(text, renderer)
   // A trailing newline ends the last line, it does not start another: a triple-click takes one line.
   const rows = text.split('\n')
   const lines = rows.at(-1) === '' ? rows.length - 1 : rows.length
@@ -63,4 +61,25 @@ export function copyOnSelect(say: (message: string) => void) {
   }
   renderer.on('selection', copy)
   onCleanup(() => renderer.off('selection', copy))
+}
+
+// processSingleMouseEvent is private: it spends a Ctrl+click on extending the selection, even
+// the empty one every plain click leaves, so the click never reaches the editor.
+export function ctrlClickThrough(): void {
+  const renderer = useRenderer()
+  const host = renderer as unknown as {
+    processSingleMouseEvent: (event: RawMouseEvent) => boolean
+  }
+  const original = host.processSingleMouseEvent.bind(renderer)
+  host.processSingleMouseEvent = (event: RawMouseEvent) => {
+    if (
+      event.type === 'down' &&
+      event.button === 0 &&
+      event.modifiers.ctrl &&
+      !renderer.getSelection()?.getSelectedText()
+    ) {
+      renderer.clearSelection()
+    }
+    return original(event)
+  }
 }

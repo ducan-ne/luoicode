@@ -30,7 +30,8 @@ async function discard(dir: string, path: string) {
   expect(result).toEqual({ detail: '', ok: true })
 }
 
-const porcelain = (dir: string) => git(dir, 'status', '--porcelain')
+const porcelain = (dir: string) =>
+  git(dir, '--no-optional-locks', 'status', '--porcelain')
 const read = (dir: string, path: string) =>
   readFileSync(join(dir, path), 'utf-8')
 

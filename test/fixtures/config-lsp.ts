@@ -10,7 +10,7 @@ let viaPush = false
 const validated = (settings: unknown): boolean =>
   typeof settings === 'object' &&
   settings !== null &&
-  (settings as { validate?: unknown }).validate === 'on'
+  (settings as { run?: unknown }).run === 'onType'
 
 process.stdin.on(
   'data',

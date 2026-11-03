@@ -22,6 +22,12 @@ process.env.DRUK_GH = '/nonexistent/druk-test-gh'
 process.env.XDG_DATA_HOME = tempDir('druk-test-data-')
 
 process.env.XDG_CACHE_HOME = tempDir('druk-test-cache-')
+// The suite may run inside Rex: no test may reach the real server.
+delete process.env.REX_SERVER
+delete process.env.REX_SESSION
+delete process.env.REX_BLOCK
+// Scratch tabs live in the state folder.
+process.env.XDG_STATE_HOME = tempDir('druk-test-state-')
 
 // Dynamic on purpose: a static import hoists above the env assignments.
 const { loadExtensions } = await import('../src/extensions')

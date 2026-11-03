@@ -151,9 +151,8 @@ test('a long project name stays on its one header row', async () => {
   const t = await launch(long, {}, { width: 60 })
 
   const lines = t.captureCharFrame().split('\n')
-  expect(lines[1]).toContain('EXPLORER')
-  expect(lines[2]).toContain('A-FOLDER-NAMED')
-  expect(lines[3]).toContain('alpha.ts')
+  expect(lines[1]).toContain('A-FOLDER-NAMED')
+  expect(lines[2]).toContain('alpha.ts')
 })
 
 test('the open folder heads the list even when git has never heard of it', () => {

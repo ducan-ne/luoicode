@@ -26,6 +26,7 @@ interface TabsProps {
   canForward: boolean
   onSelect: (id: string) => void
   onClose: (id: string) => void
+  onContextMenu: (id: string, x: number, y: number) => void
   onBack: () => void
   onForward: () => void
   onOverflow: () => void
@@ -168,7 +169,11 @@ export function Tabs(props: TabsProps) {
                   flexShrink={0}
                   backgroundColor={bg()}
                   paddingRight={1}
-                  onMouseDown={() => props.onSelect(tab.id)}
+                  onMouseDown={(event: MouseEvent) =>
+                    event.button === 2
+                      ? props.onContextMenu(tab.id, event.x, event.y)
+                      : props.onSelect(tab.id)
+                  }
                   onMouseOver={row.enter}
                   onMouseOut={row.leave}
                 >

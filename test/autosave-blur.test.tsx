@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { fixture, launch, press, pressEscape, settle } from './helpers'
+import type { AutoSave } from '../src/core/config'
+import { fixture, launch, press, pressEscape, settle, until } from './helpers'
 import type { Harness } from './helpers'
 
 // The terminal's focus-out report (DECSET 1004), as a raw stdin sequence.
@@ -16,7 +17,7 @@ const openNext = async (t: Harness) => {
 const ONE_FILE = { 'a.ts': 'const a = 1\n' }
 
 async function edited(
-  config: { autoSaveOnBlur: boolean },
+  config: { autoSave: AutoSave; autoSaveDelay?: number },
   files: Record<string, string> = ONE_FILE,
   text = 'EDIT'
 ) {
@@ -30,15 +31,15 @@ async function edited(
 const TWO = { 'a.ts': 'aaa\n', 'b.ts': 'bbb\n' }
 
 /** a.ts edited to `ONEaaa`, then left for b.ts — the blur the tab switch is. */
-async function switched(autoSaveOnBlur: boolean) {
-  const { t, dir } = await edited({ autoSaveOnBlur }, TWO, 'ONE')
+async function switched(autoSave: AutoSave) {
+  const { t, dir } = await edited({ autoSave }, TWO, 'ONE')
   await pressEscape(t)
   await openNext(t)
   return { dir, t }
 }
 
 test('losing terminal focus saves the dirty buffer', async () => {
-  const { t, file } = await edited({ autoSaveOnBlur: true })
+  const { t, file } = await edited({ autoSave: 'onFocusChange' })
   await blur(t)
 
   expect(readFileSync(file, 'utf-8')).toBe('EDITconst a = 1\n')
@@ -46,7 +47,7 @@ test('losing terminal focus saves the dirty buffer', async () => {
 })
 
 test('turned off: blur leaves the buffer dirty', async () => {
-  const { t, file } = await edited({ autoSaveOnBlur: false })
+  const { t, file } = await edited({ autoSave: 'off' })
   await blur(t)
 
   expect(readFileSync(file, 'utf-8')).toBe('const a = 1\n')
@@ -54,20 +55,20 @@ test('turned off: blur leaves the buffer dirty', async () => {
 })
 
 test('switching tabs saves the buffer left behind', async () => {
-  const { t, dir } = await switched(true)
+  const { t, dir } = await switched('onFocusChange')
 
   expect(readFileSync(join(dir, 'a.ts'), 'utf-8')).toBe('ONEaaa\n')
   expect(t.captureCharFrame()).toContain('Saved a.ts')
 })
 
 test('off: switching tabs leaves the buffer dirty', async () => {
-  const { dir } = await switched(false)
+  const { dir } = await switched('off')
 
   expect(readFileSync(join(dir, 'a.ts'), 'utf-8')).toBe('aaa\n')
 })
 
 test('the last dirty tab is still saved by blur', async () => {
-  const { t, dir } = await switched(true)
+  const { t, dir } = await switched('onFocusChange')
   await press(t, (input) => input.typeText('TWO'))
   await blur(t)
 
@@ -77,7 +78,7 @@ test('the last dirty tab is still saved by blur', async () => {
 })
 
 test('leaving the editor for the sidebar saves the buffer', async () => {
-  const { t, file } = await edited({ autoSaveOnBlur: true })
+  const { t, file } = await edited({ autoSave: 'onFocusChange' })
   await pressEscape(t)
 
   expect(readFileSync(file, 'utf-8')).toBe('EDITconst a = 1\n')
@@ -85,7 +86,7 @@ test('leaving the editor for the sidebar saves the buffer', async () => {
 })
 
 test('off: leaving the editor leaves the buffer dirty', async () => {
-  const { t, file } = await edited({ autoSaveOnBlur: false })
+  const { t, file } = await edited({ autoSave: 'off' })
   await pressEscape(t)
 
   expect(readFileSync(file, 'utf-8')).toBe('const a = 1\n')
@@ -93,7 +94,7 @@ test('off: leaving the editor leaves the buffer dirty', async () => {
 })
 
 test('a buffer whose file changed on disk is skipped, not clobbered', async () => {
-  const { t, file } = await edited({ autoSaveOnBlur: true })
+  const { t, file } = await edited({ autoSave: 'onFocusChange' })
   writeFileSync(file, 'theirs from outside\n')
   await settle(t, 300)
   await blur(t)
@@ -104,7 +105,7 @@ test('a buffer whose file changed on disk is skipped, not clobbered', async () =
 })
 
 test('tab switch skips a buffer whose file changed on disk', async () => {
-  const { t, dir } = await edited({ autoSaveOnBlur: true }, TWO, 'ONE')
+  const { t, dir } = await edited({ autoSave: 'onFocusChange' }, TWO, 'ONE')
   writeFileSync(join(dir, 'a.ts'), 'theirs from outside\n')
   await settle(t, 300)
   await pressEscape(t)
@@ -117,7 +118,7 @@ test('tab switch skips a buffer whose file changed on disk', async () => {
 })
 
 test('closing a dirty tab and discarding does not save it', async () => {
-  const { t, file } = await edited({ autoSaveOnBlur: true })
+  const { t, file } = await edited({ autoSave: 'onFocusChange' })
   await press(t, (input) => input.pressKey('w', { ctrl: true }))
   expect(t.captureCharFrame()).toContain('Unsaved edits')
   await press(t, (input) => input.pressEnter())
@@ -127,8 +128,27 @@ test('closing a dirty tab and discarding does not save it', async () => {
 })
 
 test('focus-in reports do not save anything', async () => {
-  const { t, file } = await edited({ autoSaveOnBlur: true })
+  const { t, file } = await edited({ autoSave: 'onFocusChange' })
   await press(t, (input) => input.pressKey('\u001B[I'))
 
   expect(readFileSync(file, 'utf-8')).toBe('const a = 1\n')
+})
+
+test('on window change: blur saves, a tab switch does not', async () => {
+  const { t, dir } = await switched('onWindowChange')
+  expect(readFileSync(join(dir, 'a.ts'), 'utf-8')).toBe('aaa\n')
+
+  await blur(t)
+  expect(readFileSync(join(dir, 'a.ts'), 'utf-8')).toBe('ONEaaa\n')
+})
+
+test('after a delay: the edit is saved once typing stops, with no blur', async () => {
+  const { t, file } = await edited({
+    autoSave: 'afterDelay',
+    autoSaveDelay: 200,
+  })
+  expect(readFileSync(file, 'utf-8')).toBe('const a = 1\n')
+
+  await until(t, () => readFileSync(file, 'utf-8') === 'EDITconst a = 1\n')
+  expect(t.captureCharFrame()).not.toContain('unsaved')
 })

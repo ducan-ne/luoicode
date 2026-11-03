@@ -152,3 +152,63 @@ export function symbolChain(result: unknown, line: number): string[] {
     level = hit.children
   }
 }
+
+export interface OutlineRow {
+  name: string
+  kind: string
+  depth: number
+  line: number
+  col: number
+  end: number
+}
+
+function outlineOf(level: unknown, depth: number, out: OutlineRow[]) {
+  if (!Array.isArray(level)) {
+    return
+  }
+  for (const raw of level as RawSymbol[]) {
+    if (
+      typeof raw !== 'object' ||
+      raw === null ||
+      typeof raw.name !== 'string'
+    ) {
+      continue
+    }
+    const span = raw.range ?? raw.location?.range
+    const at = raw.selectionRange ?? span
+    if (!(span && at)) {
+      continue
+    }
+    out.push({
+      col: at.start.character,
+      depth,
+      end: span.end.line,
+      kind: typeof raw.kind === 'number' ? (KIND_NAMES[raw.kind] ?? '') : '',
+      line: at.start.line,
+      name: raw.name,
+    })
+    outlineOf(raw.children, depth + 1, out)
+  }
+}
+
+/** Every symbol of a `textDocument/documentSymbol` reply in file order, nested ones indented. */
+export function outlineRows(result: unknown): OutlineRow[] {
+  const out: OutlineRow[] = []
+  outlineOf(result, 0, out)
+  // SymbolInformation arrives flat and in no promised order.
+  return out.toSorted((a, b) => a.line - b.line || a.depth - b.depth)
+}
+
+/** The innermost row whose span holds the line, or -1. */
+export function outlineAt(rows: readonly OutlineRow[], line: number): number {
+  let found = -1
+  for (const [index, row] of rows.entries()) {
+    if (row.line > line) {
+      break
+    }
+    if (line <= row.end) {
+      found = index
+    }
+  }
+  return found
+}

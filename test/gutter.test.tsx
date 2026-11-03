@@ -8,6 +8,7 @@ import {
   pressEscape,
   pressTimes,
   settle,
+  toggleSidebar,
 } from './helpers'
 import type { Harness } from './helpers'
 
@@ -63,7 +64,7 @@ describe('line numbers with wrapped lines', () => {
 
   test('survive the sidebar being hidden', async () => {
     const t = await open()
-    await press(t, (input) => input.pressKey('b', { ctrl: true }))
+    await toggleSidebar(t)
     await settle(t)
     numbersMatchLines(t)
   })

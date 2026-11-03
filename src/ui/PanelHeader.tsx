@@ -3,13 +3,12 @@ import { Show } from 'solid-js'
 import type { JSX } from 'solid-js'
 
 import { ui } from '../themes'
-import { cut } from './text'
+import { comfortable } from './density'
 import { useTooltip } from './tooltip'
 
 interface PanelHeaderProps {
-  title: string
-  width: number
-  focused: boolean
+  // What the view says about itself on the left; the strip above already names it.
+  lead?: JSX.Element
   children?: JSX.Element
 }
 
@@ -28,6 +27,9 @@ export function Panel(props: {
       flexGrow={1}
       // `flexBasis` must be 0: with `auto` the scrollbox grows past the screen and loses its scrollbar.
       flexBasis={0}
+      paddingTop={comfortable() ? 1 : 0}
+      paddingLeft={comfortable() ? 1 : 0}
+      paddingRight={comfortable() ? 1 : 0}
       onMouseDown={props.onFocus}
     >
       {props.children}
@@ -45,13 +47,7 @@ export function PanelHeader(props: PanelHeaderProps) {
       paddingLeft={2}
       paddingRight={1}
     >
-      <text
-        fg={props.focused ? ui.dim : ui.faint}
-        bg={ui.sidebarBg}
-        flexShrink={1}
-        wrapMode="none"
-        content={cut(props.title.toUpperCase(), Math.max(1, props.width - 4))}
-      />
+      {props.lead}
       <box flexGrow={1} backgroundColor={ui.sidebarBg} />
       {props.children}
     </box>

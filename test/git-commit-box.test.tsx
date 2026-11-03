@@ -12,6 +12,7 @@ import {
   runCommand,
   settle,
   until,
+  untilFrame,
 } from './helpers'
 import type { Harness } from './helpers'
 import { initRepo, originWithClones } from './repo'
@@ -82,6 +83,7 @@ test('↑ in the commit box walks past subjects, ↓ comes back to the draft', a
   await press(t, (i) => i.pressKeys([TOGGLE]))
 
   await press(t, (i) => i.typeText('c'))
+  await untilFrame(t, '↑ history')
   await press(t, (i) => i.typeText('half a thought'))
   await until(t, () => frame(t).includes('half a thought'))
 
@@ -102,16 +104,16 @@ test('a recalled subject is committed as it stands', async () => {
   await press(t, (i) => i.pressKeys([TOGGLE]))
 
   await press(t, (i) => i.typeText('c'))
+  await untilFrame(t, '↑ history')
   await press(t, (i) => i.pressArrow('up'))
   await until(t, () => frame(t).includes('init'))
   await press(t, (i) => i.pressEnter())
 
-  await until(t, () => {
-    const log = execFileSync('git', ['log', '--format=%s'], {
-      cwd: dir,
-    }).toString()
-    return log.split('\n').filter((line) => line === 'init').length === 2
-  })
+  await untilFrame(t, '] init')
+  const log = execFileSync('git', ['log', '--format=%s'], {
+    cwd: dir,
+  }).toString()
+  expect(log.split('\n').filter((line) => line === 'init')).toHaveLength(2)
 })
 
 test('the commit message prompt walks the same history', async () => {

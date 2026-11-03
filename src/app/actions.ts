@@ -3,7 +3,11 @@ import { basename, dirname, relative } from 'node:path'
 
 import { createMemo } from 'solid-js'
 
-import { openInBrowser } from '../core/browser'
+import {
+  FILE_MANAGER,
+  openInBrowser,
+  revealInFileManager,
+} from '../core/browser'
 import { ancestorDirs, changesFor, rowArea, rowRel } from '../core/changeTree'
 import type { Change, CommitGroup } from '../core/changeTree'
 import { conflictFrom, parseConflicts } from '../core/conflicts'
@@ -34,6 +38,7 @@ import type { ChangeArea, DiscardTarget } from '../core/git'
 import { pathTokenAt, resolveImportPath } from '../core/imports'
 import { NOTE_LABELS } from '../core/review'
 import type { NoteKind } from '../core/review'
+import { isScratchPath } from '../core/scratch'
 import type { LocationHit, LocationMethod, Target } from '../lsp/locations'
 import { symbolHits } from '../lsp/symbols'
 import { keyTip } from '../ui/keys'
@@ -72,7 +77,10 @@ export function createCommands(ctx: AppContext) {
   }
 
   // The git and extensions panels borrow the tree's focus slot with no file under the cursor.
-  const withCopyTarget = (run: (path: string) => void) => {
+  const withPathTarget = (
+    run: (path: string) => void,
+    missing = 'No file to copy the path of'
+  ) => {
     const onTree = panes.focus() === 'tree' && panes.view() === 'files'
     const path = onTree
       ? (tree.selectedPath() ?? workspace.activePath())
@@ -80,7 +88,7 @@ export function createCommands(ctx: AppContext) {
     if (path) {
       run(path)
     } else {
-      say('No file to copy the path of', 'warn')
+      say(missing, 'warn')
     }
   }
 
@@ -563,9 +571,9 @@ export function createCommands(ctx: AppContext) {
     },
     copyForPaste: () => fileOps.takeForPaste('copy'),
     copyPath: () =>
-      withCopyTarget((path) => fileOps.copyPath(path, 'absolute')),
+      withPathTarget((path) => fileOps.copyPath(path, 'absolute')),
     copyRelativePath: () =>
-      withCopyTarget((path) => fileOps.copyPath(path, 'relative')),
+      withPathTarget((path) => fileOps.copyPath(path, 'relative')),
     cutForMove: () => fileOps.takeForPaste('cut'),
     findInFile: () => ctx.overlays.setSearch({ scope: 'file' }),
     findInProject: () => ctx.overlays.setSearch({ scope: 'project' }),
@@ -917,6 +925,7 @@ export function createCommands(ctx: AppContext) {
       ctx.prompts.setPrompt({ dir: tree.targetDir(), kind: 'newFile' }),
     newFolder: () =>
       ctx.prompts.setPrompt({ dir: tree.targetDir(), kind: 'newFolder' }),
+    newScratch: workspace.newScratch,
     newWorktree: ctx.workspaces.newWorktree,
     nextTab: () => workspace.switchTab(1),
     openChangeKey,
@@ -995,6 +1004,8 @@ export function createCommands(ctx: AppContext) {
       ctx.workspace.openPage('settings')
       panes.setFocus('editor')
     },
+    openTerminalBeside: ctx.rexPanes.openTerminal,
+    openToSide: () => ctx.rexPanes.openToSide(workspace.activePath()),
     openWorkspace: ctx.workspaces.openPrompt,
     paste: fileOps.paste,
     prevTab: () => workspace.switchTab(-1),
@@ -1058,6 +1069,12 @@ export function createCommands(ctx: AppContext) {
     },
     restoreIcons: settings.restoreIcons,
     restoreTheme: settings.restoreTheme,
+    revealInFileManager: () =>
+      withPathTarget(async (path) => {
+        if (!(await revealInFileManager(path))) {
+          say(`Could not open the ${FILE_MANAGER}`, 'warn')
+        }
+      }, 'No file to reveal'),
     reviewActivate: (row: number) => ctx.review.activate(row, openNote),
     reviewClear: ctx.review.clear,
     reviewCollapseAll: ctx.review.collapseAll,
@@ -1087,7 +1104,14 @@ export function createCommands(ctx: AppContext) {
       })
     },
     reviewShow: showNote,
-    save: workspace.saveActive,
+    save: () => {
+      const path = workspace.activePath()
+      if (path && isScratchPath(path)) {
+        ctx.prompts.setPrompt({ kind: 'saveAs', scratch: path })
+        return
+      }
+      workspace.saveActive()
+    },
     saveAll: workspace.saveAll,
     saveWithoutFormatting: workspace.saveWithoutFormatting,
     setIconTheme: settings.applyIconTheme,
@@ -1096,11 +1120,13 @@ export function createCommands(ctx: AppContext) {
     switchTab: () => ctx.overlays.setPicker('tabs'),
     switchWorkspace: ctx.workspaces.pick,
     switchWorktree: () => ctx.workspaces.pickWorktree('switch'),
+    toggleDensity: settings.toggleDensity,
     toggleDiffLayout: settings.toggleDiffView,
     toggleFocus: () =>
       panes.focus() === 'tree' ? panes.setFocus('editor') : panes.focusTree(),
     toggleGitView: () => panes.toggleView('git'),
     toggleMarkdown: workspace.toggleRendered,
+    toggleOutline: settings.toggleOutline,
     togglePreview: () => {
       if (ctx.preview.on()) {
         ctx.preview.close()
@@ -1124,6 +1150,18 @@ export function createCommands(ctx: AppContext) {
       if (node?.isDir) {
         tree.setExpandedBelow(node.path, true)
       }
+    },
+    treeReveal: () => {
+      const path = workspace.activePath()
+      if (!path) {
+        return say('No open file to reveal', 'warn')
+      }
+      if (relative(rootDir, path).startsWith('..')) {
+        return say('The open file is outside the project', 'warn')
+      }
+      tree.reveal(path)
+      tree.setSelectedPath(path)
+      panes.showView('files')
     },
     triggerCompletion: editor.requestCompletion,
     undo: () => editor.requestHistory('undo'),

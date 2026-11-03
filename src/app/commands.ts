@@ -1,3 +1,4 @@
+import { FILE_MANAGER } from '../core/browser'
 import type { ConflictSide } from '../core/conflicts'
 import { NOTE_KINDS, NOTE_LABELS } from '../core/review'
 import type { NoteKind } from '../core/review'
@@ -12,6 +13,9 @@ export type { Command } from '../ui/CommandPalette'
 
 export interface CommandActions {
   save: () => void
+  newScratch: () => void
+  openToSide: () => void
+  openTerminalBeside: () => void
   saveAll: () => void
   saveWithoutFormatting: () => void
   formatDocument: () => void
@@ -57,11 +61,15 @@ export interface CommandActions {
   toggleSidebar: () => void
   collapseSidebar: () => void
   treeOpenBelow: () => void
+  treeReveal: () => void
+  revealInFileManager: () => void
   treeCloseBelow: () => void
   toggleGitView: () => void
   togglePreview: () => void
   toggleMarkdown: () => void
   toggleWrap: () => void
+  toggleDensity: () => void
+  toggleOutline: () => void
   toggleSidebarPosition: () => void
   setTheme: (name: ThemeName) => void
   previewTheme: (name: ThemeName) => void
@@ -182,7 +190,7 @@ export function buildCommands(
           run: actions.findInFile,
         },
         {
-          hint: `Ctrl+${ALT}+F`,
+          hint: `Ctrl+Shift+F`,
           id: 'find.project',
           label: 'In project',
           run: actions.findInProject,
@@ -212,12 +220,14 @@ export function buildCommands(
         },
         {
           hint: 'Ctrl+N',
-          id: 'file.new',
-          label: 'New file',
-          run: actions.newFile,
+          id: 'file.newScratch',
+          keywords: 'scratch untitled blank buffer',
+          label: 'New untitled file',
+          run: actions.newScratch,
         },
+        { id: 'file.new', label: 'New file…', run: actions.newFile },
         {
-          hint: `Ctrl+${ALT}+N`,
+          hint: `Ctrl+Shift+N`,
           id: 'file.newDir',
           label: 'New folder',
           run: actions.newFolder,
@@ -242,7 +252,7 @@ export function buildCommands(
           run: actions.paste,
         },
         {
-          hint: `Ctrl+${ALT}+C`,
+          hint: `Ctrl+Shift+C`,
           id: 'file.copyPath',
           label: 'Copy path',
           run: actions.copyPath,
@@ -251,6 +261,13 @@ export function buildCommands(
           id: 'file.copyRelativePath',
           label: 'Copy relative path',
           run: actions.copyRelativePath,
+        },
+        {
+          hint: `${ALT}+R`,
+          id: 'file.revealInFileManager',
+          keywords: 'finder explorer os folder open containing show',
+          label: `Reveal in ${FILE_MANAGER}`,
+          run: actions.revealInFileManager,
         },
         { hint: 'd', id: 'file.delete', label: 'Delete…', run: actions.remove },
       ],
@@ -289,7 +306,7 @@ export function buildCommands(
           run: actions.gitDiscard,
         },
         {
-          hint: `Ctrl+${ALT}+U`,
+          hint: `Ctrl+Shift+U`,
           id: 'git.conflictResolve',
           label: 'Resolve conflict at cursor…',
           run: actions.conflictResolve,
@@ -310,7 +327,7 @@ export function buildCommands(
           run: () => actions.conflictAccept('both'),
         },
         {
-          hint: `Ctrl+${ALT}+J`,
+          hint: `Ctrl+Shift+J`,
           id: 'git.conflictNext',
           label: 'Next conflict',
           run: actions.conflictNext,
@@ -465,13 +482,13 @@ export function buildCommands(
     {
       children: [
         {
-          hint: `Ctrl+${ALT}+R`,
+          hint: `Ctrl+Shift+R`,
           id: 'review.panel',
           label: 'Review panel',
           run: actions.openReview,
         },
         {
-          hint: `Ctrl+${ALT}+A`,
+          hint: `Ctrl+Shift+A`,
           id: 'review.note',
           label: 'Note this line…',
           run: actions.reviewNote,
@@ -503,7 +520,7 @@ export function buildCommands(
           run: actions.problemsList,
         },
         {
-          hint: `Ctrl+${ALT}+I`,
+          hint: `Ctrl+Shift+I`,
           id: 'problems.detail',
           label: 'Show problem at cursor',
           run: actions.problemsAtCursor,
@@ -515,7 +532,7 @@ export function buildCommands(
           run: actions.problemsNext,
         },
         {
-          hint: `${ALT}+F8`,
+          hint: 'Shift+F8',
           id: 'problems.prev',
           label: 'Previous problem',
           run: actions.problemsPrev,
@@ -549,25 +566,26 @@ export function buildCommands(
           run: actions.closeTab,
         },
         {
-          hint: `Ctrl+${ALT}+T`,
+          hint: `Ctrl+Shift+T`,
           id: 'tabs.reopen',
           label: 'Reopen closed tab',
           run: actions.reopenTab,
         },
         {
+          hint: 'Ctrl+Shift+W',
           id: 'tabs.closeOthers',
           label: 'Close other tabs',
           run: actions.closeOthers,
         },
         { id: 'tabs.closeAll', label: 'Close all tabs', run: actions.closeAll },
         {
-          hint: `Ctrl+${ALT}+→`,
+          hint: 'Ctrl+Shift+]',
           id: 'tabs.next',
           label: 'Next tab',
           run: actions.nextTab,
         },
         {
-          hint: `Ctrl+${ALT}+←`,
+          hint: 'Ctrl+Shift+[',
           id: 'tabs.prev',
           label: 'Previous tab',
           run: actions.prevTab,
@@ -591,13 +609,13 @@ export function buildCommands(
     {
       children: [
         {
-          hint: 'Ctrl+B',
+          hint: 'Ctrl+Shift+B',
           id: 'view.sidebar',
           label: 'Toggle sidebar',
           run: actions.toggleSidebar,
         },
         {
-          hint: `Ctrl+${ALT}+G`,
+          hint: `Ctrl+Shift+G`,
           id: 'view.git',
           label: 'Source control (commit / push)',
           run: actions.toggleGitView,
@@ -607,6 +625,13 @@ export function buildCommands(
           id: 'view.collapse',
           label: 'Collapse folders in sidebar',
           run: actions.collapseSidebar,
+        },
+        {
+          hint: 'Ctrl+Shift+Q',
+          id: 'tree.reveal',
+          keywords: 'focus locate show select current file tree sidebar',
+          label: 'Reveal open file in explorer',
+          run: actions.treeReveal,
         },
         {
           hint: `${ALT}+→ in tree`,
@@ -627,8 +652,9 @@ export function buildCommands(
           run: actions.togglePreview,
         },
         {
-          hint: `Ctrl+${ALT}+M`,
+          hint: `Ctrl+Shift+M`,
           id: 'view.markdown',
+          keywords: 'svg image preview viewer',
           label: 'Markdown: rendered / source',
           run: actions.toggleMarkdown,
         },
@@ -636,6 +662,18 @@ export function buildCommands(
           id: 'view.wrap',
           label: 'Toggle word wrap',
           run: actions.toggleWrap,
+        },
+        {
+          id: 'view.outline',
+          keywords: 'symbols structure minimap navigate',
+          label: 'Toggle outline',
+          run: actions.toggleOutline,
+        },
+        {
+          id: 'view.density',
+          keywords: 'comfortable compact density padding spacing',
+          label: 'Toggle view mode (compact / comfortable)',
+          run: actions.toggleDensity,
         },
         {
           id: 'view.sidebarPosition',
@@ -680,7 +718,7 @@ export function buildCommands(
     {
       children: [
         {
-          hint: 'F12',
+          hint: 'Ctrl+B',
           id: 'goto.definition',
           label: 'Go to definition',
           run: actions.gotoDefinition,
@@ -706,13 +744,13 @@ export function buildCommands(
           run: actions.gotoSymbol,
         },
         {
-          hint: `Ctrl+${ALT}+H`,
+          hint: `Ctrl+Shift+H`,
           id: 'goto.calls',
           label: 'Peek calls',
           run: actions.gotoCalls,
         },
         {
-          hint: `Ctrl+${ALT}+K`,
+          hint: `Ctrl+Shift+K`,
           id: 'goto.hover',
           label: 'Show documentation at cursor',
           run: actions.gotoHover,
@@ -723,7 +761,7 @@ export function buildCommands(
           run: actions.gotoWorkspaceSymbol,
         },
         {
-          hint: `Ctrl+${ALT}+O`,
+          hint: `Ctrl+Shift+O`,
           id: 'goto.file',
           label: 'Open file under cursor',
           run: actions.openFileUnderCursor,
@@ -760,13 +798,13 @@ export function buildCommands(
           run: actions.lineHome,
         },
         {
-          hint: `Ctrl+${ALT}+D`,
+          hint: `Ctrl+Shift+D`,
           id: 'editor.deleteLine',
           label: 'Delete line',
           run: () => actions.lineOp('delete'),
         },
         {
-          hint: `Ctrl+${ALT}+L`,
+          hint: `Ctrl+Shift+L`,
           id: 'editor.format',
           label: 'Format document',
           run: actions.formatDocument,
@@ -783,13 +821,13 @@ export function buildCommands(
           run: actions.triggerCompletion,
         },
         {
-          hint: `Ctrl+${ALT}+S`,
+          hint: `Ctrl+Shift+S`,
           id: 'editor.fold',
           label: 'Fold block at cursor',
           run: () => actions.foldOp('fold'),
         },
         {
-          hint: `Ctrl+${ALT}+E`,
+          hint: `Ctrl+Shift+E`,
           id: 'editor.unfold',
           label: 'Unfold block at cursor',
           run: () => actions.foldOp('unfold'),
@@ -811,7 +849,7 @@ export function buildCommands(
     {
       children: [
         {
-          hint: `Ctrl+${ALT}+X`,
+          hint: `Ctrl+Shift+X`,
           id: 'extensions.panel',
           label: 'Extensions panel',
           run: actions.openExtensions,
@@ -867,6 +905,25 @@ export function buildCommands(
       ],
       id: 'workspace',
       label: 'Workspace',
+    },
+    {
+      children: [
+        {
+          hint: 'Ctrl+\\',
+          id: 'rex.openToSide',
+          keywords: 'split pane editor side neorex',
+          label: 'Open file to the side',
+          run: actions.openToSide,
+        },
+        {
+          id: 'rex.terminal',
+          keywords: 'split pane shell',
+          label: 'Open terminal below',
+          run: actions.openTerminalBeside,
+        },
+      ],
+      id: 'rex',
+      label: 'Rex',
     },
     { id: 'settings', label: 'Settings', run: actions.openSettings },
     {

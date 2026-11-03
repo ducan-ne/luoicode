@@ -5,6 +5,7 @@ import type { TreeNode } from '../core/fs'
 import type { FileStatus } from '../core/git'
 import { iconFor } from '../icons'
 import { ui } from '../themes'
+import { rowHeight } from './density'
 import { useHoverKey } from './hover'
 import { createScrollList } from './list'
 import { CollapseAll, Panel, PanelHeader } from './PanelHeader'
@@ -26,6 +27,7 @@ interface FileTreeProps {
   iconTheme: string
   onActivate: (node: TreeNode, recursive?: boolean) => void
   onPin: (node: TreeNode) => void
+  onContextMenu: (node: TreeNode, x: number, y: number) => void
   onFocus: () => void
   onCollapseAll: () => void
   onSwitchWorkspace: () => void
@@ -77,7 +79,7 @@ export function FileTree(props: FileTreeProps) {
     return dirStatus().get(node.path)
   }
 
-  const list = createScrollList(() => props.nodes.length, 'files')
+  const list = createScrollList(() => props.nodes.length, 'files', rowHeight)
   const project = useTooltip('workspace.switch')
   const rowHover = useHoverKey<string>()
 
@@ -121,39 +123,32 @@ export function FileTree(props: FileTreeProps) {
 
   return (
     <Panel width={props.width} onFocus={props.onFocus}>
-      <PanelHeader title="Explorer" width={props.width} focused={props.focused}>
+      <PanelHeader
+        lead={
+          <box
+            ref={project.ref}
+            flexShrink={1}
+            backgroundColor={project.lit() ? ui.hoverBg : ui.sidebarBg}
+            onMouseDown={props.onSwitchWorkspace}
+            onMouseOver={project.enter}
+            onMouseOut={project.leave}
+          >
+            <text
+              fg={props.focused || project.lit() ? ui.text : ui.dim}
+              bg={project.lit() ? ui.hoverBg : ui.sidebarBg}
+              flexShrink={1}
+              wrapMode="none"
+              content={props.rootName.toUpperCase()}
+              attributes={TextAttributes.BOLD}
+            />
+          </box>
+        }
+      >
         <CollapseAll
           when={props.expanded.size > 0}
           onPress={props.onCollapseAll}
         />
       </PanelHeader>
-      <box
-        height={1}
-        flexShrink={0}
-        flexDirection="row"
-        backgroundColor={ui.sidebarBg}
-        paddingLeft={2}
-        paddingRight={1}
-      >
-        <box
-          ref={project.ref}
-          flexShrink={1}
-          backgroundColor={project.lit() ? ui.hoverBg : ui.sidebarBg}
-          onMouseDown={props.onSwitchWorkspace}
-          onMouseOver={project.enter}
-          onMouseOut={project.leave}
-        >
-          <text
-            fg={props.focused || project.lit() ? ui.text : ui.dim}
-            bg={project.lit() ? ui.hoverBg : ui.sidebarBg}
-            flexShrink={1}
-            wrapMode="none"
-            content={props.rootName.toUpperCase()}
-            attributes={TextAttributes.BOLD}
-          />
-        </box>
-        <box flexGrow={1} backgroundColor={ui.sidebarBg} />
-      </box>
       <PanelList list={list} items={props.nodes}>
         {(node) => {
           const selected = () =>
@@ -195,10 +190,14 @@ export function FileTree(props: FileTreeProps) {
                     : ui.text
           return (
             <box
-              height={1}
+              height={rowHeight()}
               flexDirection="row"
               backgroundColor={bg()}
-              onMouseDown={(event) => click(node, event.modifiers.alt)}
+              onMouseDown={(event) =>
+                event.button === 2
+                  ? props.onContextMenu(node, event.x, event.y)
+                  : click(node, event.modifiers.alt)
+              }
               onMouseOver={() => rowHover.enter(node.path)}
               onMouseOut={() => rowHover.leave(node.path)}
             >

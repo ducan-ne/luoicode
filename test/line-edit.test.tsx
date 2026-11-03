@@ -43,9 +43,9 @@ test('Ctrl+L comments too, for terminals that cannot send Ctrl+/', async () => {
 })
 
 test('Ctrl+/ uses the language’s own prefix', async () => {
-  const { t, saved } = await open('x: 1\n', 'a.yaml')
+  const { t, saved } = await open('{ "a": 1 }\n', 'a.jsonc')
   await press(t, (i) => i.pressKeys([CTRL_SLASH]))
-  expect(await saved()).toBe('# x: 1\n')
+  expect(await saved()).toBe('// { "a": 1 }\n')
 })
 
 test('Ctrl+/ does nothing where the language has no line comment', async () => {

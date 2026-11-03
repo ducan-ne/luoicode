@@ -23,7 +23,9 @@ const subject = (dir: string) =>
     .toString()
     .trim()
 const porcelain = (dir: string) =>
-  execFileSync('git', ['status', '--porcelain'], { cwd: dir }).toString()
+  execFileSync('git', ['--no-optional-locks', 'status', '--porcelain'], {
+    cwd: dir,
+  }).toString()
 
 // A generous budget: git under a full run's load blew the 5s default.
 async function until(t: Harness, cond: () => boolean, ms = 15_000) {

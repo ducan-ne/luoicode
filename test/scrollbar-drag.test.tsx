@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { fixture, launch, openFile, press, settle } from './helpers'
+import { fixture, launch, openFile, settle, toggleSidebar } from './helpers'
 import type { Harness } from './helpers'
 
 const long = `${Array.from({ length: 400 }, (_, index) => `line ${index}`).join('\n')}\n`
@@ -22,7 +22,7 @@ function topLine(t: Harness): number {
 async function openAlone(name: string, content: string) {
   const t = await launch(fixture({ [name]: content }))
   await openFile(t, name)
-  await press(t, (input) => input.pressKey('b', { ctrl: true }))
+  await toggleSidebar(t)
   await settle(t)
   return t
 }

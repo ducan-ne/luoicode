@@ -38,7 +38,7 @@ describe('focusing the tree', () => {
     for (let index = 0; index < 30; index += 1) {
       files[`deep/nested/f${index}.ts`] = `const a${index} = 1\n`
     }
-    const t = await launch(fixture(files))
+    const t = await launch(fixture(files), { revealActiveFile: true })
 
     await openFile(t, 'f21.ts')
     await pressEscape(t)
@@ -59,7 +59,7 @@ describe('focusing the tree', () => {
       files[`filler-${index}.ts`] = 'x\n'
     }
     files['zzz.ts'] = 'const last = 2\n'
-    const t = await launch(fixture(files))
+    const t = await launch(fixture(files), { revealActiveFile: true })
 
     const open = async (name: string) => {
       await openFile(t, name)
@@ -75,6 +75,38 @@ describe('focusing the tree', () => {
     await press(t, (input) => input.pressEnter())
     expect(selectedRow(t.captureSpans() as unknown as Frame)).toContain(
       'aaa.ts'
+    )
+  })
+
+  test('leaves the tree alone when a file opens, by default', async () => {
+    const t = await launch(
+      fixture({ 'a/deep.ts': 'const d = 1\n', 'top.ts': 'const t = 1\n' })
+    )
+    await openFile(t, 'deep.ts')
+    await pressEscape(t)
+    expect(selectedRow(t.captureSpans() as unknown as Frame)).not.toContain(
+      'deep.ts'
+    )
+  })
+
+  test('Ctrl+Shift+Q reveals the open file and focuses the tree', async () => {
+    const files: Record<string, string> = {}
+    for (let index = 0; index < 30; index += 1) {
+      files[`deep/nested/f${index}.ts`] = `const a${index} = 1\n`
+    }
+    const t = await launch(fixture(files), {}, {}, { kittyKeyboard: true })
+    await openFile(t, 'f21.ts')
+    expect(selectedRow(t.captureSpans() as unknown as Frame)).not.toContain(
+      'f21.ts'
+    )
+
+    await press(t, (input) => input.pressKey('q', { ctrl: true, shift: true }))
+    expect(selectedRow(t.captureSpans() as unknown as Frame)).toContain(
+      'f21.ts'
+    )
+    await press(t, (input) => input.pressArrow('down'))
+    expect(selectedRow(t.captureSpans() as unknown as Frame)).toContain(
+      'f22.ts'
     )
   })
 

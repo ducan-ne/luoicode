@@ -9,6 +9,7 @@ import {
   openComparison,
   press,
   runCommand,
+  until,
   untilFrame,
 } from './helpers'
 import type { Harness } from './helpers'
@@ -94,10 +95,11 @@ test('the settings page keeps a long value on its own row', async () => {
       typescriptTsdk:
         '/a/very/long/path/that/goes/on/and/on/node_modules/typescript/lib',
     },
-    { height: 52, width: 100 }
+    { height: 58, width: 100 }
   )
   await runCommand(t, 'Settings')
   await untilFrame(t, 'TypeScript')
+  await until(t, () => rowsWith(t, '/a/very/long') === 1)
 
   expect(rowsWith(t, '/a/very/long')).toBe(1)
   const row = t

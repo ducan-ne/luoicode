@@ -35,6 +35,25 @@ test('back and forward walk the tabs the editor has landed on', async () => {
   expect(t.captureCharFrame()).toContain('const b = 2')
 })
 
+test('Ctrl+[ and Ctrl+] walk the same history under the kitty protocol', async () => {
+  const t = await launch(fixture(PROJECT), {}, {}, { kittyKeyboard: true })
+  await openFile(t, 'a.ts')
+  await openFile(t, 'b.ts')
+  // Kitty's CSI u: the key's codepoint, then 5 for Ctrl.
+  const chord = async (key: string) => {
+    t.renderer.stdin.emit(
+      'data',
+      Buffer.from(`\u001B[${key.codePointAt(0)};5u`)
+    )
+    await settle(t)
+  }
+
+  await chord('[')
+  expect(t.captureCharFrame()).toContain('const one = 1')
+  await chord(']')
+  expect(t.captureCharFrame()).toContain('const b = 2')
+})
+
 test('going back lands on the line the file was left at', async () => {
   const t = await launch(fixture(PROJECT))
   await openFile(t, 'a.ts')

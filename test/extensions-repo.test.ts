@@ -7,7 +7,6 @@ import {
   marketIds,
   readMarket,
 } from '../scripts/extensions'
-import { builtinExtensions } from '../src/extensions/builtin'
 
 const market = readMarket()
 
@@ -39,68 +38,8 @@ test('no two extensions claim the same id', () => {
     ...market.flatMap((extension) =>
       extension.icons.map((icons) => `icons:${icons.id}`)
     ),
-    ...market.flatMap((extension) =>
-      extension.servers.map((server) => `server:${server.id}`)
-    ),
-    ...market.flatMap((extension) =>
-      extension.languages.map((language) => `lang:${language.id}`)
-    ),
   ]
   expect(new Set(claimed).size).toBe(claimed.length)
-})
-
-test('an extension is about a language or about how the editor looks, never both', () => {
-  for (const extension of market) {
-    const appearance = extension.themes.length + extension.icons.length > 0
-    const language = extension.languages.length + extension.servers.length > 0
-    expect(`${extension.id}:${appearance && language}`).toBe(
-      `${extension.id}:false`
-    )
-  }
-})
-
-test('every language has something to highlight with, and a way to be reached', () => {
-  for (const extension of market) {
-    for (const language of extension.languages) {
-      const usable =
-        language.bundled ||
-        (language.wasm && language.query) ||
-        language.patterns
-      expect(`${language.id}:${usable ? 'ok' : 'unusable'}`).toBe(
-        `${language.id}:ok`
-      )
-      if (language.wasm) {
-        expect(language.wasm.startsWith('/')).toBe(true)
-      }
-    }
-    expect(extension.assets).toEqual([])
-  }
-})
-
-test('what ships in the binary is the market folder, and needs no files beside it', () => {
-  const shipped = builtinExtensions()
-  const ids = new Set(market.map((extension) => extension.id))
-  for (const extension of shipped) {
-    expect(`${extension.id} in the market: ${ids.has(extension.id)}`).toBe(
-      `${extension.id} in the market: true`
-    )
-    expect(extension.assets).toEqual([])
-    expect(extension.builtin).toBe(true)
-  }
-  const languages = new Set(
-    shipped.flatMap((extension) => extension.languages.map((l) => l.id))
-  )
-  for (const id of [
-    'typescript',
-    'javascript',
-    'typescriptreact',
-    'json',
-    'markdown',
-    'css',
-    'dotenv',
-  ]) {
-    expect(`${id}:${languages.has(id)}`).toBe(`${id}:true`)
-  }
 })
 
 test('every market theme tints the current line instead of filling it', () => {
@@ -186,33 +125,5 @@ test('the material set has an icon for the files a project is made of', () => {
     expect(
       `${folder}:${folder in icons.folders && folder in icons.foldersOpen}`
     ).toBe(`${folder}:true`)
-  }
-})
-
-test('the languages druk used to serve are all still one install away', () => {
-  const served = new Set(
-    market.flatMap((p) => p.servers.flatMap((server) => server.filetypes))
-  )
-  for (const filetype of [
-    'typescript',
-    'typescriptreact',
-    'javascript',
-    'javascriptreact',
-    'go',
-    'rust',
-    'python',
-    'c',
-    'cpp',
-    'zig',
-    'lua',
-    'bash',
-    'ruby',
-    'php',
-    'swift',
-    'css',
-    'html',
-    'json',
-  ]) {
-    expect(`${filetype}:${served.has(filetype)}`).toBe(`${filetype}:true`)
   }
 })

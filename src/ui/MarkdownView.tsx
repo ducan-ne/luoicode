@@ -1,10 +1,6 @@
-import type {
-  KeyEvent,
-  ScrollBoxRenderable,
-  TreeSitterClient,
-} from '@opentui/core'
+import type { KeyEvent, ScrollBoxRenderable } from '@opentui/core'
 import { useRenderer, useTerminalDimensions } from '@opentui/solid'
-import { createEffect, createMemo, createSignal, on, onMount } from 'solid-js'
+import { createEffect, createMemo, on } from 'solid-js'
 
 import { getSyntaxStyle, highlightClient } from '../languages/highlight'
 import { paintedTheme, ui } from '../themes'
@@ -27,13 +23,8 @@ interface MarkdownViewProps {
 export function MarkdownView(props: MarkdownViewProps) {
   const dimensions = useTerminalDimensions()
 
-  // The renderable's default client would be a second, empty one with no vendored grammars.
-  const [client, setClient] = createSignal<
-    TreeSitterClient | null | undefined
-  >()
-  onMount(async () => {
-    setClient(await highlightClient())
-  })
+  // Without it the renderable starts OpenTUI's own tree-sitter worker.
+  const client = highlightClient()
 
   let box: ScrollBoxRenderable | undefined
 
@@ -135,7 +126,7 @@ export function MarkdownView(props: MarkdownViewProps) {
           content={props.content}
           syntaxStyle={style()}
           renderNode={diagrams().renderNode}
-          treeSitterClient={client() ?? undefined}
+          treeSitterClient={client}
           fg={ui.text}
           bg={ui.solidBg}
         />

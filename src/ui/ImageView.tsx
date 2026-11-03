@@ -9,6 +9,9 @@ import { ui } from '../themes'
 
 interface ImageViewProps {
   path: string
+  // Pixels decoded elsewhere (a rasterised SVG); the file itself otherwise.
+  bytes?: Uint8Array
+  note?: string
   blocked?: boolean
   onFocus: () => void
 }
@@ -47,6 +50,7 @@ export function ImageView(props: ImageViewProps) {
     const note = [
       loaded ? `${loaded.width}×${loaded.height}` : null,
       sizeOf(props.path),
+      props.note,
     ]
       .filter(Boolean)
       .join(' · ')
@@ -64,7 +68,7 @@ export function ImageView(props: ImageViewProps) {
       <text fg={ui.dim} bg={ui.bg} content={` ${caption()}`} />
       <image
         flexGrow={1}
-        source={props.path}
+        source={props.bytes ?? props.path}
         fit="fit"
         // A modal draws in the cells, and kitty puts its image over them, not under.
         protocol={props.blocked ? 'blocks' : forced()}

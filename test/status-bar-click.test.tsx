@@ -78,7 +78,7 @@ test('the changed-file count opens the source-control panel', async () => {
 
   const shown = t.captureCharFrame()
   expect(shown).toContain('Changes')
-  expect(shown).not.toContain('EXPLORER')
+  expect(shown).not.toContain('DRUK-')
 })
 
 test('the branch offers the branches to switch to', async () => {

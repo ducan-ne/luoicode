@@ -52,7 +52,6 @@ interface LspClientOptions {
   // Both ways: eslint reads only workspace/configuration, others only didChangeConfiguration.
   settings?: unknown
   onRefreshDiagnostics?: () => void
-  onTsserverRequest?: (command: string, args: unknown) => Promise<unknown>
 }
 
 const MESSAGE_LEVEL: Record<number, string> = {
@@ -94,7 +93,6 @@ export function spawnLspClient(options: LspClientOptions) {
   let disposed = false
   let resolveProvider = false
   let pullProvider = false
-  let commands = new Set<string>()
   const pendingPulls = new Set<string>()
   let nextId = 1
   const pending = new Map<
@@ -164,40 +162,6 @@ export function spawnLspClient(options: LspClientOptions) {
     })()
   }
 
-  const answerTsserverRequest = async (entry: unknown): Promise<unknown> => {
-    if (!Array.isArray(entry)) {
-      return null
-    }
-    const [id, method, payload] = entry as [number, string, unknown]
-    let body: unknown = null
-    try {
-      body = (await options.onTsserverRequest?.(method, payload)) ?? null
-    } catch {
-      body = null
-    }
-    return [id, body]
-  }
-
-  // Vue sends one `[id, command, args]` and waits for one `[id, body]`; every request must be
-  // answered, null if need be, or the feature it was serving never completes.
-  const answerTsserverRequests = async (params: unknown) => {
-    if (!Array.isArray(params)) {
-      return
-    }
-    if (typeof params[0] === 'number') {
-      const answer = await answerTsserverRequest(params)
-      if (answer) {
-        notify('tsserver/response', answer)
-      }
-      return
-    }
-    const replies = await Promise.all(params.map(answerTsserverRequest))
-    const answers = replies.filter((answer) => answer !== null)
-    if (answers.length > 0) {
-      notify('tsserver/response', answers)
-    }
-  }
-
   const die = (reason: string | null, missing = false) => {
     if (state === 'dead') {
       return
@@ -258,8 +222,6 @@ export function spawnLspClient(options: LspClientOptions) {
         return
       }
       options.onDiagnostics(params.uri, params.diagnostics ?? [])
-    } else if (message.method === 'tsserver/request') {
-      void answerTsserverRequests(message.params)
     } else if (
       message.method === 'window/logMessage' ||
       message.method === 'window/showMessage'
@@ -373,7 +335,6 @@ export function spawnLspClient(options: LspClientOptions) {
           capabilities?: {
             completionProvider?: { resolveProvider?: boolean }
             diagnosticProvider?: unknown
-            executeCommandProvider?: { commands?: string[] }
           }
         } | null
       )?.capabilities
@@ -382,7 +343,6 @@ export function spawnLspClient(options: LspClientOptions) {
       pullProvider =
         capabilities?.diagnosticProvider !== null &&
         capabilities?.diagnosticProvider !== undefined
-      commands = new Set(capabilities?.executeCommandProvider?.commands)
       send({ jsonrpc: '2.0', method: 'initialized', params: {} })
       // After `initialized` (the protocol) and before the queued didOpens (the settings).
       if (options.settings !== undefined) {
@@ -501,16 +461,6 @@ export function spawnLspClient(options: LspClientOptions) {
       )
     },
 
-    executeCommand(command: string, params: unknown[]): Promise<unknown> {
-      if (state !== 'ready') {
-        return Promise.resolve(null)
-      }
-      return request('workspace/executeCommand', {
-        arguments: params,
-        command,
-      }).catch(() => null)
-    },
-
     hover(
       path: string,
       position: { line: number; character: number }
@@ -582,10 +532,6 @@ export function spawnLspClient(options: LspClientOptions) {
       notify('textDocument/didSave', {
         textDocument: { uri: pathToFileURL(path).href },
       })
-    },
-
-    supportsCommand(command: string): boolean {
-      return commands.has(command)
     },
 
     workspaceSymbols(query: string): Promise<unknown> {

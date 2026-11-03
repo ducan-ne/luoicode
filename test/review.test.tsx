@@ -3,7 +3,6 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { loadNotes, saveNotes } from '../src/core/review'
-import { ALT } from '../src/ui/keys'
 import {
   fixture,
   launch,
@@ -84,7 +83,7 @@ test('a remark too long for its row names the panel that holds the whole of it',
     .split('\n')
     .find((line) => line.includes('const a = 1'))
   expect(row).toContain('…')
-  expect(row).toContain(`Ctrl+${ALT}+R`)
+  expect(row).toContain(`Ctrl+Shift+R`)
 
   await press(t, (i) => i.pressArrow('down'))
   expect(
@@ -92,7 +91,7 @@ test('a remark too long for its row names the panel that holds the whole of it',
       .captureCharFrame()
       .split('\n')
       .find((line) => line.includes('const a = 1'))
-  ).not.toContain(`Ctrl+${ALT}+R`)
+  ).not.toContain(`Ctrl+Shift+R`)
 })
 
 test('the panel opens the remark as a card under its line, and pages files', async () => {
@@ -170,7 +169,7 @@ test('an empty panel says what it is for, in the keys actually bound', async () 
   await untilFrame(t, 'No notes yet')
 
   const frame = t.captureCharFrame()
-  expect(frame).toContain(`Ctrl+${ALT}+A notes the line`)
+  expect(frame).toContain(`Ctrl+Shift+A notes the line`)
   expect(frame).toContain('answer a remark')
   expect(frame).toContain('review.json')
 })

@@ -1,11 +1,15 @@
 import { createEffect, createMemo, createSignal } from 'solid-js'
 import { createStore, unwrap } from 'solid-js/store'
+import type { SetStoreFunction } from 'solid-js/store'
 
 import { APPEARANCE_ENV, detectAppearance } from '../core/appearance'
 import type { Appearance } from '../core/appearance'
 import {
+  AUTO_SAVE_DELAYS,
+  AUTO_SAVE_MODES,
   CONFIG_FILE,
   CURSOR_STYLES,
+  DENSITIES,
   projectConfigFile,
   resolveConfig,
   saveProjectConfig,
@@ -77,6 +81,12 @@ type BoolKey = {
 
 type RowSpec = Omit<SettingRow, 'local' | 'clear'> & { key: keyof Config }
 
+export interface SettingsStores {
+  user: [Config, SetStoreFunction<Config>]
+  project: [Partial<Config>, SetStoreFunction<Partial<Config>>]
+  config: [Config, SetStoreFunction<Config>]
+}
+
 export function createSettings(deps: {
   user: Config
   project: Partial<Config>
@@ -84,15 +94,18 @@ export function createSettings(deps: {
   status: Status
   editor: EditorBridge
   dimensions: () => { width: number; height: number }
+  // A side pane's settings share the main view's stores: one config, however many views.
+  stores?: SettingsStores
 }) {
   const { rootDir, status, editor, dimensions } = deps
-  const [user, setUser] = createStore<Config>({ ...deps.user })
-  const [project, setProject] = createStore<Partial<Config>>({
-    ...deps.project,
-  })
-  const [config, setConfig] = createStore<Config>(
-    resolveConfig(deps.user, deps.project)
-  )
+  const stores: SettingsStores = deps.stores ?? {
+    config: createStore<Config>(resolveConfig(deps.user, deps.project)),
+    project: createStore<Partial<Config>>({ ...deps.project }),
+    user: createStore<Config>({ ...deps.user }),
+  }
+  const [user, setUser] = stores.user
+  const [project, setProject] = stores.project
+  const [config, setConfig] = stores.config
   const [scope, setScope] = createSignal<ConfigScope>('user')
 
   // The theme store outlives any one app instance: undo what the last one left behind.
@@ -352,6 +365,21 @@ export function createSettings(deps: {
         ? `Cursor: ${style} — vim mode overrides it`
         : `Cursor: ${style}`
     )
+  }
+
+  const applyAutoSave = (autoSave: Config['autoSave']) => {
+    patchConfig({ autoSave })
+    status.say(`Auto-save: ${autoSave}`)
+  }
+
+  const applyAutoSaveDelay = (autoSaveDelay: number) => {
+    patchConfig({ autoSaveDelay })
+    status.say(`Auto-save delay: ${autoSaveDelay} ms`)
+  }
+
+  const applyDensity = (density: Config['density']) => {
+    patchConfig({ density })
+    status.say(`View mode: ${density}`)
   }
 
   const applyVim = (enabled: boolean) => {
@@ -733,6 +761,19 @@ export function createSettings(deps: {
     },
     boolRow('Appearance', 'tabIcons', 'File icons in tabs'),
     boolRow('Appearance', 'breadcrumbs', 'Breadcrumbs under tabs'),
+    boolRow('Appearance', 'statusBar', 'Status bar'),
+    boolRow('Appearance', 'outline', 'Outline of the open file'),
+    {
+      cycle: (dir) => applyDensity(step(DENSITIES, view().density, dir)),
+      key: 'density',
+      label: 'View mode',
+      section: 'Appearance',
+      select: {
+        options: [...DENSITIES],
+        pick: (at) => applyDensity(DENSITIES[at]!),
+      },
+      value: view().density,
+    },
     boolRow(
       'Appearance',
       'tooltips',
@@ -764,6 +805,7 @@ export function createSettings(deps: {
     },
     boolRow('Editor', 'wrap', 'Word wrap'),
     boolRow('Editor', 'scrollPastEnd', 'Scroll past end'),
+    boolRow('Editor', 'smoothScrolling', 'Smooth scrolling'),
     boolRow('Editor', 'markdownPreview', 'Open markdown rendered', (on) =>
       on ? 'Markdown opens rendered' : 'Markdown opens as source'
     ),
@@ -808,12 +850,30 @@ export function createSettings(deps: {
           ? 'none'
           : `${Object.keys(view().formatters).length} configured`,
     },
-    boolRow(
-      'Editor',
-      'autoSaveOnBlur',
-      'Auto-save on focus change and terminal blur',
-      (on) => `Auto-save ${onOff(on)}`
-    ),
+    {
+      cycle: (dir) =>
+        applyAutoSave(step(AUTO_SAVE_MODES, view().autoSave, dir)),
+      key: 'autoSave',
+      label: 'Auto-save',
+      section: 'Editor',
+      select: {
+        options: [...AUTO_SAVE_MODES],
+        pick: (at) => applyAutoSave(AUTO_SAVE_MODES[at]!),
+      },
+      value: view().autoSave,
+    },
+    {
+      cycle: (dir) =>
+        applyAutoSaveDelay(step(AUTO_SAVE_DELAYS, view().autoSaveDelay, dir)),
+      key: 'autoSaveDelay',
+      label: 'Auto-save delay',
+      section: 'Editor',
+      select: {
+        options: AUTO_SAVE_DELAYS.map((ms) => `${ms} ms`),
+        pick: (at) => applyAutoSaveDelay(AUTO_SAVE_DELAYS[at]!),
+      },
+      value: `${view().autoSaveDelay} ms`,
+    },
     boolRow(
       'Files',
       'showDotfiles',
@@ -825,6 +885,12 @@ export function createSettings(deps: {
       'respectGitignore',
       'Hide git-ignored files',
       (on) => `Git-ignored files ${on ? 'hidden' : 'shown'}`
+    ),
+    boolRow(
+      'Files',
+      'revealActiveFile',
+      'Reveal the opened file in the explorer',
+      (on) => `Auto-reveal in explorer ${onOff(on)}`
     ),
     {
       cycle: (dir) => nudgeSidebar(dir),
@@ -1050,10 +1116,13 @@ export function createSettings(deps: {
     setKeybinding,
     setScope,
     setServerCommand,
+    stores,
+    toggleDensity: () => cycleRow('density'),
     toggleDiffView,
     toggleDiffWrap: () => cycleRow('diffWrap'),
     toggleExtension,
     toggleGitPanelView,
+    toggleOutline: () => cycleRow('outline'),
     toggleScope,
     toggleServer,
     toggleSidebarPosition,

@@ -48,7 +48,7 @@ test('the page survives switching the sidebar back to the tree', async () => {
 
   await pressTimes(t, 3, (i) => i.pressTab({ shift: true }))
   const frame = t.captureCharFrame()
-  expect(frame).toContain('EXPLORER')
+  expect(frame).toContain('DRUK-')
   expect(frame).toContain('+ ALPHA')
 })
 

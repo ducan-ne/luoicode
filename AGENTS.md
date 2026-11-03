@@ -10,7 +10,16 @@ A TUI code editor built on [OpenTUI](https://github.com/anomalyco/opentui) (Soli
 reconciler on a native Zig core). Shipped as a standalone binary — npm, Homebrew, a curl
 installer — and run as a CLI.
 
-Features: file tree with bulk file operations and opt-in hiding of dotfiles and
+Features: a status bar that is off by default (`statusBar`, settings → Appearance —
+off, `StatusToast` in `src/ui/StatusToast.tsx` floats each message at the bottom right for
+four seconds instead, so no row of the editor moves; `launch()` turns the bar on, since the
+suite reads messages, branch and counts off it), chords with a second modifier spelled
+`Ctrl+Shift+<letter>` with the `Ctrl+Opt` form kept as an `also` alias in `BINDABLE`,
+since without the kitty protocol a terminal sends Ctrl+Shift as plain Ctrl, Ctrl+B for go
+to definition (the sidebar is Ctrl+Shift+B, and tests toggle it with `toggleSidebar()`,
+which sends the kitty bytes), Opt+R for Reveal in Finder — matched even where a Mac's
+Option layer composes the key into `®` (`optionChordOf` in `src/ui/useKeys.ts` keeps the
+chord the text came from, and the keymap tries it after the text), file tree with bulk file operations and opt-in hiding of dotfiles and
 git-ignored files, Option-click or Option+→/← on a folder opening everything below it
 — or shutting all of it — as Finder does (tree focus only, bare Option+arrow being the
 editor's word motion; Option+F/B too, which is how Ghostty, iTerm2 and Terminal.app send
@@ -23,11 +32,28 @@ Review / Extensions) on the left or the right
 Toggle sidebar position), a `▴` in the sidebar header that shuts every folder at once
 (palette → View → Collapse folders in sidebar, which folds whichever of the two
 sidebar views is up, and the button is drawn only while there is something to fold),
-copy the path of a file to the system clipboard (`Ctrl+Opt+C`, palette → File → Copy
+copy the path of a file to the system clipboard (`Ctrl+Shift+C`, palette → File → Copy
 path / Copy relative path — whichever file the tree's cursor is on while the tree has
 the keyboard, and the open file otherwise; sent over OSC 52 as well as to `pbcopy`/
 `wl-copy`, so it reaches the clipboard of the terminal an SSH session is really on,
 and a path outside the project has no relative form so it copies absolute and says so),
+reveal a file in the desktop's file manager (palette → File → Reveal in Finder — File
+Explorer on Windows, and the containing folder through `xdg-open` on Linux, which has
+no way to select a file; `revealInFileManager` in `src/core/browser.ts`, stopped by
+`DRUK_BROWSER=off` as the browser is), a right-click menu on a tree row and on a tab
+(`ContextMenu` in `src/ui/ContextMenu.tsx`, held as `overlays.menu()` so the keymap
+stands down while it is up; `treeMenu`/`tabMenu` in `src/app/contextMenu.ts` list
+*command ids*, so each item is the palette's own label, chord and action — the
+right-click selects the row or activates the tab first, which is what makes those
+commands act on what was clicked. A tab's Close is the one override: `tabs.close`
+closes `activePath()`, which names the file *under* a page tab), the tree left where
+it is when a file opens (`revealActiveFile`, off, settings → Files — on, every open
+expands the file's folders and moves the tree's cursor onto it), and `Ctrl+Shift+Q`
+(palette → View → Reveal open file in explorer) doing that once on demand and handing
+the tree the keyboard — a chord's Shift is its own modifier, not part of Opt's bucket
+(`matchesChord` in `src/core/keybindings.ts`), so it needs the kitty protocol: without
+it the terminal sends Ctrl+Q and the chord quits. `Ctrl+Shift+W` closes every tab but
+the active one on the same terms,
 preview/pinned tabs that say what state their file is in — a dirty one keeps the `●`
 where the close × goes, and a file its language server has something to say about
 wears that server's worst mark (`●` error, `▲` warning, the glyphs the status bar and
@@ -45,7 +71,8 @@ in `src/ui/Breadcrumbs.tsx`): the open file's folders from the project root as
 `Bell › ring` — the two are separated rather than one chain, a path on disk and a
 path through the code being different things, and the file's own name is left off,
 the tab above it already carrying that. The symbols are
-`textDocument/documentSymbol` (`createBreadcrumbs` in `src/app/breadcrumbs.ts`,
+`textDocument/documentSymbol` (`createDocumentSymbols` in `src/app/documentSymbols.ts`,
+which the outline reads too,
 `symbolChain` in `src/lsp/symbols.ts`, which walks `children` for the innermost
 symbol whose range holds the line), asked for once the typing has stopped, since an
 edit moves every symbol under it; with LSP off the file half is drawn alone. The row
@@ -53,13 +80,34 @@ is *inside* the editor column's inner box, so a page, an image or the rendered
 markdown covers it the way it covers the editor. `launch()` turns it off for the
 same reason it turns `lsp` and `themeSync` off — a row of chrome shifts every frame
 assertion — so a test that wants it passes `breadcrumbs: true` —
+an outline of the open file (`outline`, on, settings → Appearance, palette → View →
+Toggle outline — `Outline` in `src/ui/Outline.tsx`): a bordered box at the top right of
+the editor slot, always up while the server has symbols for the file and the slot has
+70 columns, listing `outlineRows` (`src/lsp/symbols.ts`) with the caret's innermost
+symbol lit and a click going to it. It reads the same `createDocumentSymbols` answer the
+breadcrumbs do, so the two cost one request; `launch()` turns it off for the same reason
+it turns the breadcrumbs off —
+two view modes (`density`, `compact` by default, settings → Appearance → View mode,
+palette → View → Toggle view mode): `comfortable` pads the sidebar panels and the
+editor column by a cell and gives every sidebar row two cells of height. The signal is
+`comfortable()` in `src/ui/density.ts`; `createScrollList` takes `rowHeight` and does
+its windowing in rows of that height, so a list is built from `rowHeight()` and never
+from a literal 1 —
+large files opened plain (`src/core/largeFile.ts`): a file with a line past 10 000
+characters, or past OpenTUI's 1 MiB read-back, gets no colour, no language server and
+no symbols, and the status bar says so. Past 1 MiB it is also read-only, since
+`EditBuffer.getText` reads back the first megabyte only — the file's own text stays the
+document, editing keys and paste are refused, and a save cannot truncate it
+(OPENTUI-TRADEOFFS.md A20) —
+`druk git [path]` (`LAUNCH_MODES` in `src/core/cli.ts`), which opens on the
+source-control panel with no tabs restored, as `druk diffs` opens on the changes —
 a quick look at the row under the tree's cursor that opens no
 tab at all (Space in the tree, palette → View → Preview file — the file over the
 editor slot, syntax-coloured, following the cursor as ↑↓ walks the tree and paging
 with PgUp/PgDn, since the tree keeps the keyboard; Enter opens the file for real and
 ends the mode, Space or Esc closes it, and a folder, an image or a file too
-big to read says so rather than showing nothing), tree-sitter syntax
-highlighting, search (current file and project-wide — the project scan and the fuzzy
+big to read says so rather than showing nothing), syntax
+highlighting for ts/tsx/js/jsx/json/md/rs, search (current file and project-wide — the project scan and the fuzzy
 file picker both skip git-ignored paths, whatever the tree's `respectGitignore` says, so
 a build directory or an agent's worktree checkout is never a result; the two scopes are
 not the same panel — a search in the open file paints its hits in the editor itself, VS
@@ -85,7 +133,7 @@ hit beside its replacement, Enter applies one match, Ctrl+A applies everywhere b
 confirm naming true counts past the 200-row display cap, open buffers take the edit
 unsaved while closed files are written with their encoding kept, and the scan reads open
 dirty buffers instead of their disk copies so what is listed is what is replaced;
-the last search of each scope outlives its panel — Ctrl+F and Ctrl+Opt+F each reopen
+the last search of each scope outlives its panel — Ctrl+F and Ctrl+Shift+F each reopen
 carrying the query that scope was last given, on the row it was last left on and with
 the files it was left folded, with the text selected so the first keystroke replaces
 it, so reading a hit and coming back is not a search thrown away; the toggles ride
@@ -99,6 +147,9 @@ word wrap on by default with a toggle (`wrap`, palette → View → Toggle word 
 off, a long line's tail is reached by moving the cursor into it, since OpenTUI
 scrolls sideways only with the caret),
 scrolling on past the last line until it is the only one left on screen
+smooth scrolling (`smoothScrolling`, on, settings → Editor — a wheel step sets a target
+row and the view moves a third of what is left each frame, in `ownScrolling`, so frames
+are drawn only while it moves; `launch()` turns it off, since a glide spans frames),
 (`scrollPastEnd`, on as it is in VS Code, settings → Editor → Scroll past end —
 the buffer stops with the last line at the *bottom*, so the end of a file is
 otherwise read from the very edge of the terminal; `ownScrolling` in
@@ -106,9 +157,10 @@ otherwise read from the very edge of the terminal; `ownScrolling` in
 to drag the caret along, the Zig view pinning the viewport to the caret as it
 draws being what would otherwise pull the view straight back — which is also why
 there is no scrolling *away* from the caret at all, VS Code's arrangement being
-out of reach until upstream can detach the two; it rewrites `onResize` as well,
-since `setViewportSize` re-clamps the offset to the last screenful and the pane
-resizes on its own. `ownScrolling` is where the scroll margin is put to 0, VS
+out of reach until upstream can detach the two; it hands back a function that puts
+the past-end offset back after a resize, since `setViewportSize` re-clamps the offset
+to the last screenful and the pane resizes on its own — called from `paneResized`,
+the host box's `onSizeChange`, since 0.8 never calls a per-instance `onResize`. `ownScrolling` is where the scroll margin is put to 0, VS
 Code's `cursorSurroundingLines`: OpenTUI's own 0.2 is a *fifth of the pane*, so
 every caret step scrolled the view four rows before the caret had reached an
 edge, and that is a constructor option on the renderable — only
@@ -122,28 +174,29 @@ is on the clipboard the moment it is made, the status bar saying what was taken:
 a drag when the mouse comes up (`copyOnSelect` in `src/ui/selection.ts`, off the
 renderer's own `selection` event, which is emitted by `finishSelection` and so
 fires once per drag rather than per row crossed), a click-selection from the
-handler that made it. `copyText` there is the one copy — subprocess and OSC 52
-both, as Ctrl+C does — and an empty selection is skipped, which is what keeps the
+handler that made it. `copyText` there is the one copy — `copyToClipboard`
+(`src/core/clipboard.ts`) with the renderer, subprocess and OSC 52 both, as Ctrl+C
+does; OpenTUI throws on OSC 52 outside a frame write, and that helper is where it is
+caught — and an empty selection is skipped, which is what keeps the
 click that ends a double-click from overwriting what the double-click just took
 (OpenTUI has no such
 event, so both are counted from consecutive mouse-downs at one cell, the way the
 file tree already counts its own; a line terminator is not a token, so a click
 past the end of a line or on a blank line selects nothing rather than the `\n` —
 which the next keystroke would otherwise pull the following line up over),
-deleting whole lines (`Ctrl+Opt+D`, palette → Editor → Delete line — the cursor's
+deleting whole lines (`Ctrl+Shift+D`, palette → Editor → Delete line — the cursor's
 line, or every line a selection touches, the newline that ends each of them
-included; the chord is D rather than every GUI editor's Ctrl+Shift+K, which is a
-shifted Ctrl chord no terminal can deliver. It exists because a *selection* that
+included; it is Ctrl+Shift+D (Ctrl+Opt+D without the kitty protocol) rather than every
+GUI editor's Ctrl+Shift+K, which is documentation at cursor here. It exists because a *selection* that
 reaches the end of a line quietly covers the newline as well and the renderer
 paints nothing there, so deleting one that looked like exactly one line pulled the
 line below up onto the line above — [#75](https://github.com/letstri/druk/issues/75)),
 going to the start of the current line (`Ctrl+Opt+B`, palette → Editor → Go to
 beginning of line — Ctrl+E is the textarea's end of line, and Ctrl+A is select-all,
-so the readline pair has no beginning half left; Ctrl+Opt+E already unfolds),
-code folding (`Ctrl+Opt+S` / `Ctrl+Opt+E`, palette → Editor → Fold / Unfold block at
-cursor, and fold/unfold everything: blocks come from indentation rather than from the
-grammar, so they work for the languages druk paints with `patterns` and no tree at
-all; a `▾` sits between the line number and the code of every foldable block and
+so the readline pair has no beginning half left; Ctrl+Shift+E already unfolds),
+code folding (`Ctrl+Shift+S` / `Ctrl+Shift+E`, palette → Editor → Fold / Unfold block at
+cursor, and fold/unfold everything: blocks come from indentation rather than from a
+syntax tree, so they work in any file, plain text included; a `▾` sits between the line number and the code of every foldable block and
 `▸` where one is closed — clicking it folds or opens that block, since a terminal has
 no hover to hide the control behind, and the column it needs is only reserved for a
 file that has something to fold; the collapsed line says `⋯ N lines` after its text —
@@ -169,9 +222,9 @@ highlight *replaces* the cell's style rather than merging with what is under it,
 tint drawn as one span turns the code it covers into plain grey text; the same is true
 of every diagnostic tint — and the marker rows painted loud), the whole
 block wears one gutter mark of its own — every line of a conflict is "modified" and
-most of them are a diagnostic too, so it outranks both — `Ctrl+Opt+J` walks to the
+most of them are a diagnostic too, so it outranks both — `Ctrl+Shift+J` walks to the
 next one (palette → Git → Next / Previous conflict, wrapping as the problems do), and
-`Ctrl+Opt+U` opens a chooser over the block the caret is in: current (ours), incoming
+`Ctrl+Shift+U` opens a chooser over the block the caret is in: current (ours), incoming
 (theirs), or both, each also spelled out in the palette for anyone who wants one
 bound, the way the review note's four kinds are. Acting on the caret's block alone is
 deliberate: a file's other conflict is off screen as often as not, and resolving one
@@ -390,11 +443,12 @@ repository's default branch or any selected base (palette → Git → Show branc
 the provider-neutral way to read a branch's own changes, a pull/merge request without a
 forge, found by those words too through the command's `keywords`; or `B` in the panel)
 with merge-base file scoping, a commit list and lazily loaded diffs,
-a review panel — a button of its own in the strip, carrying the count when there is one
-(`Review 3`, falling to `R` in a narrow sidebar), and reached by `r` in the
-source-control panel, by `Ctrl+Opt+R`, or from the palette; it is in the Shift+Tab cycle
+a review panel — in the strip's `⋯` menu with Extensions (the strip draws Files, Git
+and `⋯`, plus whichever of the two overflow views is up — `overflowViews` in
+`src/ui/SidebarTabs.tsx`; the menu entry carries the count, `Review 3`), and reached by `r` in the
+source-control panel, by `Ctrl+Shift+R`, or from the palette; it is in the Shift+Tab cycle
 with the other three and Esc leaves it the way the others are left — for reading
-code with the remarks beside it: `Ctrl+Opt+A` drops a note on the line or selection under
+code with the remarks beside it: `Ctrl+Shift+A` drops a note on the line or selection under
 the cursor (issue / suggestion / question / note, each spelled out in the palette as
 well as behind the chooser), the notes show as `◆` in the gutter and after the line
 (`reviewInline`, with the panel's chord after a remark on the caret's row —
@@ -448,7 +502,13 @@ already writing. `DRUK_KITTY_IMAGES=1/0` forces `protocol` to `kitty` or `blocks
 modal is the same prop put to `blocks`, since kitty draws its image over the text rather
 than under it. `isImagePath` (`src/core/image.ts`) is all that is left of the old
 pipeline — the decoders, the cell painting and the escape handling are the core's now, and
-what that removed is written up in OPENTUI-TRADEOFFS.md), a rendered view for markdown files (`Ctrl+Opt+M`, palette → View — OpenTUI's
+what that removed is written up in OPENTUI-TRADEOFFS.md; PNG, JPEG, GIF and WebP are what
+the core decodes. An SVG is source as well as a picture, so it is a text tab with a
+rendered view, the markdown arrangement below, and opens rendered: `SvgView`
+(`src/ui/SvgView.tsx`) hands `ImageView` PNG bytes from `rasterizeSvg` (`src/core/svg.ts`,
+resvg compiled to wasm and embedded like a grammar), redrawn from the buffer once typing
+stops and scaled up from a small icon's own size. The wasm has no system fonts, so an
+SVG's `<text>` is not drawn), a rendered view for markdown files (`Ctrl+Shift+M`, palette → View — OpenTUI's
 `<markdown>` renderable over the editor slot, per path so each tab keeps the view it
 was left in, rendering the buffer rather than the file so unsaved edits show, and reached
 from a `¶ preview` / `¶ source` button at the right of the tab strip that is drawn only
@@ -492,26 +552,11 @@ nothing requires hand-editing config.json, project-local settings in
 arrangement: palette → "Settings: this project", or Tab on the page to swap files;
 overridden rows are marked ◆ and Backspace resets one), LSP diagnostics from the user's own
 language servers — a filetype may have several and every one of them is spawned,
-synced and merged into one list of marks, which is how a linter (`extensions/eslint`,
-`vscode-eslint-language-server`) reports beside the language server already serving
-the file; a feature request goes to each in turn and keeps the first real answer,
-since load order cannot say which of them answers completions, and the one that
-answered is remembered per file, since `completionItem/resolve` only means
-anything to the server that listed the item —
-a single-file component is the case that needs *two* of them at once: since 3.0
-the Vue server does no TypeScript of its own (there is no `hybridMode: false`
-left to turn it back on), so `extensions/vue` names a second server —
-`typescript-language-server` carrying `@vue/typescript-plugin`, which is what
-makes a tsserver read a `.vue` at all — and the two divide the file, the tsserver
-answering inside `<script>` and in interpolations and the Vue server answering
-tags, directives and `<style>`. The Vue server reaches that tsserver *through
-druk*: it sends a `tsserver/request` notification and blocks until the client
-comes back with `tsserver/response`, which `answerTsserverRequests`
-(`src/lsp/client.ts`) and `relayTsserverRequest` (`src/app/lsp.ts`) turn into a
-`typescript.tsserverRequest` command put to a sibling server for the same
-filetype. Every such request must be answered — with `null` when nothing can —
-or the feature the server was serving never completes: an unanswered one is
-completion in a `.vue` file that simply never opens a menu —
+synced and merged into one list of marks, which is how oxlint (`oxlint --lsp`)
+reports beside typescript-language-server; a feature request goes to each in turn
+and keeps the first real answer, since list order cannot say which of them answers
+completions, and the one that answered is remembered per file, since
+`completionItem/resolve` only means anything to the server that listed the item —
 (gutter marks, dots on a track beside the scrollbar — errors
 and warnings only, left of the git track and deliberately a different glyph —
 inline message text after the line — what broke and not how to fix it, since a
@@ -538,7 +583,7 @@ in the file would leave no code on screen. Unlike the review card it *covers* th
 rows under it rather than opening a gap — a gap is rows the file does not have,
 and those are only safe while the editor has given up the keyboard, which is
 never true of the line the caret is standing on. It flips above the line where
-the pane has no room below. `Ctrl+Opt+I`, palette → Problems →
+the pane has no room below. `Ctrl+Shift+I`, palette → Problems →
 Show problem at cursor still reads it as the modal the list uses,
 over the cursor's line alone — the fallback for a pane too short or too narrow
 for a card, whose detail block reserves the rows its longest message needs up to
@@ -549,8 +594,7 @@ has been told about is a key nobody presses, and the same hint down every line
 would be noise (`chordFor` in `src/ui/keys.ts` reads the spelling in force, so a
 rebind renames the hint and unbinding it removes one) — status-bar
 counts, F8 / Shift+F8 walking the list from the editor (`Opt+F8` is how the
-second one is spelled — `secondary` puts Shift, Opt and Cmd in one bucket, so the
-chord answers to both), a problems list in the palette — errors above warnings, each row the
+second one is spelled, with `Shift+F8` as its `also` alias), a problems list in the palette — errors above warnings, each row the
 severity glyph in its own colour, the path from the project root in a column the
 rows share, the message, and the rule that fired (`eslint(import/no-cycle)`),
 over a block that spells the selected row's whole message out, since a server's
@@ -606,7 +650,7 @@ readable), LSP autocomplete (a fuzzy-filtered menu that opens as you
 type or on Ctrl+Space, walked with ↑↓ or Ctrl+N/P — those two are taken from the
 keymap while it is open (`keyboard.ts`), a menu being where every editor puts
 them and where New file / Open file are the last things wanted; the help table
-does not list them, being one row from overflowing an 83-row terminal — applies
+does not list them, being one row from overflowing an 84-row terminal — applies
 auto-import edits, and is toggled by
 `lspCompletion` — a row carries the kind glyph, the label with its matched
 letters lit, the server's own signature and, at the right edge, where the symbol
@@ -629,8 +673,12 @@ panel is sized to the item but only ever grows while the menu is open
 floor) — an item's docs change on every keystroke and a box that shrank and grew
 around them would jump under the cursor, while one that only grows settles after a
 few steps and leaves a list of paths a row or two rather than nine blank ones —
-and a pane too short for both drops the panel and keeps the list), go to definition (F12, the server's answer in whichever of the
-protocol's three shapes it comes) and the rest of the protocol's navigation beside
+and a pane too short for both drops the panel and keeps the list), go to definition (Ctrl+B or F12, the server's answer in whichever of the
+protocol's three shapes it comes — or a Ctrl+click on the symbol, which moves the caret
+there and asks the same thing; OpenTUI spends a Ctrl+left-down on extending the
+selection and never dispatches it, so `ctrlClickThrough` in `src/ui/selection.ts`
+clears the *empty* selection every plain click leaves before the renderer sees one,
+and a Ctrl+click is a plain click where no server serves the file) and the rest of the protocol's navigation beside
 it — find references, go to implementation, go to type definition, go to symbol in
 the file and in the project (palette → Editor, bindable and unbound by default).
 One answer opens where it points; several put up the `ListPicker` every list of
@@ -645,7 +693,7 @@ come back in two unrelated shapes — hierarchical `DocumentSymbol`s with `child
 flat `SymbolInformation`s carrying their own uri — and `symbolHits`
 (`src/lsp/symbols.ts`) flattens both into the same rows. The calls of a symbol
 are the one of them that is neither a jump nor a picker but a *peek*
-(`Ctrl+Opt+H`, palette → Editor → Peek calls): a bordered box over the editor,
+(`Ctrl+Shift+H`, palette → Editor → Peek calls): a bordered box over the editor,
 under the line that asked for it — flipped above where there is no room below,
 the problem card's rule — with the selected call's own code syntax-coloured on
 the left and the calls listed on the right, VS Code's arrangement. It is a peek
@@ -678,7 +726,7 @@ that prepared it, `data` and all — `answeredHierarchy` in `src/app/lsp.ts`, th
 `paintLine` (`src/ui/codeSpans.ts`), which the search panel's own preview uses
 too — one parse-and-paint, not a second copy.
 What the server says about the symbol under the caret shares that slot
-(`Ctrl+Opt+K`, palette → Editor → Show documentation at cursor): the signature, the
+(`Ctrl+Shift+K`, palette → Editor → Show documentation at cursor): the signature, the
 doc comment and the reason behind a `@deprecated` — none of which a diagnostic
 carries, its message being `'useStore' is deprecated.` and nothing more. It is
 `textDocument/hover`, normalized by `hoverText` (`src/lsp/hover.ts`) out of the
@@ -692,7 +740,7 @@ prose, and the box is sized to the wrapped text (`hoverLines` in
 from) up to the peek's own fourteen rows, past which it says how many are left.
 Any key shuts it, as the completion menu and the call peek are shut,
 and open the file under the cursor
-(`Ctrl+Opt+O` — the path or import specifier the cursor is in, resolved on disk
+(`Ctrl+Shift+O` — the path or import specifier the cursor is in, resolved on disk
 relative to the file and to the project root, then through the aliases
 `tsconfig.json`/`jsconfig.json` declares, and only then handed to the language
 server, which is what places a bare package or an alias druk cannot read),
@@ -702,7 +750,8 @@ as part of the path — the shape a compiler or a stack trace prints, so it is w
 gets pasted in — filtering on what is left of it, echoing the landing place in its
 footer, and clamping a line past the end of the file onto its last one,
 a visit history — every tab the editor lands on, kept at the position it was left
-at, walked with `Ctrl+Opt+Z` / `Ctrl+Opt+Y` or the ← → arrows at the left of the
+at, walked with `Ctrl+[` / `Ctrl+]` (kitty protocol only — without it Ctrl+[ is the
+Escape byte, so `Ctrl+Opt+Z` / `Ctrl+Opt+Y` answer too) or the ← → arrows at the left of the
 tab strip, so a jump to a definition has a way back; a jump that stays inside the
 open file is a stop of its own, since no tab changes to record one —
 a landing flash: every jump — a definition, a search hit, a problem, a review note,
@@ -722,8 +771,8 @@ eslint --fix, oxfmt, gofmt — with the saved file's path appended, or put where
 anything global as it is for the language servers, and edited on the settings
 page's Formatters row — file types and command as two fields, Tab between them —
 as much as in the config file; Format document runs the same command on demand
-(`Ctrl+Opt+L`, palette → Editor — Shift+Alt+F is not a distinct terminal chord
-here, and Ctrl+Opt+F is already Find in project), Format open files does every
+(`Ctrl+Shift+L`, palette → Editor — Shift+Alt+F is not a distinct terminal chord
+here, and Ctrl+Shift+F is already Find in project), Format open files does every
 open text tab that has a formatter, and Save without formatting writes the
 buffer without running one even when format-on-save is on), custom shortcuts (`keybindings` maps a
 command id to one chord, replacing whatever it had — the settings page's Shortcuts
@@ -756,11 +805,11 @@ binary needs no loader; `disabledExtensions` shelves one without deleting it,
 and a malformed manifest costs its extension that one contribution and is
 reported on startup),
 an extensions panel — the sidebar's third view beside Files and Git
-(`Ctrl+Opt+X`, palette → Extensions → Extensions panel, or the `Ext` tab; Shift+Tab
-cycles the three, and the strip falls to initials where the names do not fit):
+(`Ctrl+Shift+X`, palette → Extensions → Extensions panel, or `⋯` → Extensions in the
+strip; Shift+Tab cycles the views, and the strip falls to initials where the names do
+not fit):
 `INSTALLED` lists every manifest, Enter turning one on or off and Backspace
-uninstalling one that is not built in after a confirm that names the language
-servers druk fetched for it, since those go with it and those are the megabytes;
+uninstalling one after a confirm;
 `AVAILABLE` lists the whole registry minus what is already installed, so what can
 be had is on screen without having to guess a name first — opening the view is
 what fetches the catalog (`market.openPanel()`, from an effect in `App.tsx`: the
@@ -773,12 +822,12 @@ is the user asking) — and both headings
 fold, since that list is long by default; a search box drawn under the header at
 all times (`/`, or a click, starts typing into it) narrows both sections at once,
 landing the cursor on its first hit so the Enter after it installs; every extension has
-*categories* — `language`, `lsp`, `theme`, `icons`, derived from what it
+*categories* — `theme`, `icons`, derived from what it
 contributes and never declared, since a manifest carrying `themes` is a theme
 extension and a field saying otherwise could only be wrong (`categoriesOf` in
 `src/extensions/manifest.ts` is the one place that decides, and the catalog
 carries them per row) — which the search matches beside the name and every id
-and filetype a manifest registers, and which the row draws dim beside the name
+a manifest registers, and which the row draws dim beside the name
 wherever the sidebar has columns going spare; the market list is capped at
 fifty with a row saying what was left out — druk's own registry is well under
 that, so the cap is for a fork's; `u` updates
@@ -786,8 +835,7 @@ everything and `r` re-reads the manifests. Only the two that are
 settings — the startup check and the registry URL — are on the settings page,
 an extension market — `extensions/` **in this repository**, one folder per extension, served
 raw from `main`, so a merged pull request is installable without a druk release;
-the panel's `AVAILABLE` section installs one after a confirm that names the
-commands it would have druk spawn, an extension that brought a theme or an icon
+the panel's `AVAILABLE` section installs one after a confirm, an extension that brought a theme or an icon
 set is offered it the moment it lands — installing a palette is not choosing one,
 and a theme sitting in a list nobody opens is a theme installed for nothing: one
 appearance is a yes/no, several are a list to pick from (Esc keeps what is in
@@ -795,20 +843,52 @@ force), and whatever the config already names is left off it, since the upgrade
 path installs precisely the theme the config asks for and offering that is
 offering to do nothing — an installed extension with a newer version in the
 catalog is updated automatically by the startup check, the status bar saying so
-(never a preinstalled one, which is part of the binary and updates with druk itself —
-a disk copy of a built-in's id is skipped and reported rather than loaded; the confirm
-is for first installs alone, an update being a question already answered), a file whose language no
-installed extension serves offers the extension that does — asked even while a linter
-is serving the file, since eslint claims `.vue` and lint marks with no language server
-is the same gap, and matched on the file's extension against the catalog's
-`provides.extensions` when nothing installed can name its filetype, which is exactly
-the case for a `.sol` before its extension is there; a catalog that never arrived
-leaves the question open for a later fetch rather than closing it for the session —
-and a config naming a theme
+(the confirm is for first installs alone, an update being a question already
+answered), and a config naming a theme
 nothing registers is offered its extension back (`extensionUpdates` turns the whole of
 that off, `extensionRegistry` points it at a fork),
-file watching with conflict prompts, a save-all palette command (every unsaved tab
-through the same clash-safe path the blur autosave uses, skips and failures named),
+file watching with conflict prompts, auto-save in VS Code's four modes (`autoSave`,
+`onFocusChange` by default, settings → Editor: `off`; `afterDelay`, `autoSaveDelay` ms
+after the typing stops; `onFocusChange`, leaving a tab or the terminal; `onWindowChange`,
+the terminal alone). The terminal's blur is OpenTUI's own `blur` event — it parses the
+focus reports itself, so raw stdin never sees them — and inside Rex, focus moving to
+another Rex pane is a blur too (`createRexSession`, `src/app/rex.ts`), since a pane
+switch is not something every terminal reports. Inside Rex, druk also opens a file
+*to the side* (`Ctrl+\\`, palette → Rex → Open file to the side), neorex's arrangement:
+one druk process behind every pane, and every pane a whole druk — tabs, Ctrl+P, the
+palette, find, completion, the sidebar on Ctrl+Shift+B — over the same buffers.
+`session.new_split` starts `druk pane <socket> <id>` in the new block
+(`src/rex/paneClient.ts`, run before the app import so it never loads OpenTUI), which
+relays its raw tty over a Unix socket (`src/rex/paneServer.ts`, framed by `paneWire.ts`)
+to the druk that asked; that druk gives the pane its own renderer and mounts `<App/>` on
+it with `shared` and `pane` set (`src/app/rexPanes.tsx`). The renderer's `NativeSession`
+is created with the main one's (`renderer.nativeScene.driver`) as owner, which shares its
+native Context — without that, the one syntax style belongs to the main scene and every
+highlight in the pane throws. What a side `<App/>` shares (`SharedProject`,
+`src/app/shared.ts`) is the buffer store (`createProjectBuffers`,
+`src/app/projectBuffers.ts`), the config stores (`SettingsStores`), the language
+servers, the market and the Rex panes; everything else — tabs, tree, git panel, overlays,
+the editor bridge, navigation — it builds for itself, so two panes are two windows onto one
+project. The language servers and the market speak through `routedStatus` /
+`routedPrompts`, which send a message or a question to the view a key was last pressed in.
+An edit reaches the other views through `reloadKey`, never through `content`: each view
+writes the store through `writerFor(viewId)`, which counts a text change against every
+*other* view, and `App` adds `foreignEdits(viewId, path)` to the editor's reload key. A
+buffer another view still has open is neither discarded nor asked about when a tab
+closes, and a pane closing hands its unsaved tabs to a view that stays (`adopt`). In a
+side pane Ctrl+Q closes the pane, which closes its Rex block; the pane saves no session,
+watches no disk for buffers (the main view does, for all of them), sets no terminal title
+and drives no progress bar — those last two write to `process.stdout`, which is the main
+pane's terminal. A split asked for from a side pane anchors at that pane's own block,
+which the pane reports in its hello. Each view has its own undo, the textarea's history
+being per renderable. Palette → Rex → Open terminal below splits a shell under druk.
+A save-all palette command (every unsaved tab
+through the same clash-safe path auto-save uses, skips and failures named),
+untitled tabs (`Ctrl+N`, palette → File → New untitled file — `New file…`, the named
+prompt, is the tree's `a` and the palette's): the tab is a real file in
+`$XDG_STATE_HOME/druk/scratch` (`src/core/scratch.ts`), so session restore keeps it,
+auto-save skips it, closing it deletes it, and Ctrl+S on it is Save As, a path in the
+project,
 per-project session restore,
 switching the folder druk is open on without leaving druk (`Ctrl+Opt+W`, palette →
 Workspace → Switch workspace…, or a click on the project name in the sidebar header,
@@ -847,30 +927,29 @@ and a startup update check (`checkUpdates`, on, settings → Updates — off, th
 registry is never asked, for an install a package manager keeps current; the market's
 own check is `extensionUpdates` and does not follow it).
 
-**Everything extensible is an extension now, and most of them live in `extensions/`.**
-An extension is one of two kinds and never both: a *language* extension (the grammar,
-highlight query, patterns, line comment and label for one language, plus the
-server that serves it) or an *appearance* extension (themes and icon themes).
+**Languages are compiled in; extensions are appearance only.**
+druk serves nine file types and nothing else: typescript, typescriptreact, javascript,
+javascriptreact, json, jsonc, markdown, bash and rust — `LANGUAGES` in `src/languages/index.ts`
+(id, label, extensions, line comment, and the `@pierre/highlights` lexer that paints it).
+Every other file opens as plain text. The servers for them are `SERVERS` in
+`src/lsp/servers.ts`: typescript-language-server (or `tsc --lsp` for a TypeScript 7
+project, `projectCommand`), oxlint, vscode-json-language-server, bash-language-server and rust-analyzer.
 
-What is compiled in: two themes (`dark` / `light`, the GitHub pair the defaults
-name), the `unicode` icon theme, every tree-sitter grammar wasm — and a
-*preinstalled* set of extension manifests, listed in `src/extensions/builtin.ts`:
-typescript (ts/tsx/js/jsx), json, markdown, html, css, yaml, toml, dotenv and diff.
-Those are the languages a first run has to highlight with no network — dotenv among
-them because a `.env` is a file every project has and nobody thinks to install a
-language extension for, and diff because a `.patch` under `patches/` is the same
-kind of file: every lockfile-patching project has one and nobody goes looking for
-an extension to read it.
+Highlighting is `@pierre/highlights` — hand-written lexers in one wasm, no grammar files
+and no tree-sitter. `computeHighlights` (`src/languages/highlight.ts`) is synchronous: a
+4 MB file tokenizes in ~60ms, against more than a second through tree-sitter. Pierre's token
+names (`keyword.declaration`, `tag.jsx`, …) go through `PIERRE_GROUP` onto druk's groups,
+and the dotted walk in `styleIdForGroup` takes them to whatever root the theme has.
+OpenTUI's `<markdown>` and `<code>` renderables ask a tree-sitter client for their colours,
+and default to starting OpenTUI's own worker when given none, so `highlightClient()` hands
+them one whose `highlightOnce` answers with pierre — and, for markdown, marks the `**`,
+backticks and link brackets as `conceal`, which pierre keeps inside its tokens. A fence in
+any language pierre has a lexer for is coloured, not only the nine.
 
-Everything else — Go, Rust, Python, the other twenty-odd languages with their
-servers, every palette beyond the GitHub pair, the Nerd Font icons — is a market
-extension, and installing one fetches a single small JSON. The *grammar bytes* are
-embedded either way, so a market language extension says
-`"grammar": { "vendored": "go" }` and needs no download; a language druk vendors
-no grammar for ships its own `.wasm` as an asset in the extension folder.
-
-Adding a language, a server or a theme is therefore a JSON file and a
-`bun run extensions`, not a source change.
+An extension is a JSON manifest of themes and icon themes and nothing else. Two themes
+(`dark` / `light`, the GitHub pair the defaults name) and the `unicode` icon theme are
+compiled in; every other palette and the Nerd Font icon sets are market extensions, and
+installing one fetches a single small JSON.
 
 ## Landing page
 
@@ -897,10 +976,7 @@ market catalog, above `web/` and so outside the dev server's allow list — whic
 why `web/tsconfig.json` sets `resolveJsonModule`.
 That import is what makes the extensions page the catalog itself rather than a list
 kept in step by hand: `bun run extensions` regenerates the JSON and the page follows,
-counts and all. Only what a manifest cannot say is written out there — which eight ids
-are preinstalled (`BUILTIN`, mirroring `src/extensions/builtin.ts`), since the catalog
-does not mark them and the page would otherwise offer a first-run user what they
-already have.
+counts and all.
 The page is styled as a terminal session
 (GitHub Dark, druk's default theme); the editor mock in `src/components/EditorMock.tsx` is
 aligned text — every sidebar cell must come out `SB` columns wide (`pad()` for plain
@@ -921,10 +997,15 @@ that are why a preview build's card still points at production.
 - **Bun is required to develop** — OpenTUI's native core loads through Bun's FFI. Node
   cannot start the app from source (its `node:ffi` is not in any shipping release), so
   never "fix" a Bun dependency by switching the runtime. Users need nothing installed:
-  `bun build --compile` bakes the Bun runtime, the native library and every grammar into
-  one executable.
+  `bun build --compile` bakes the Bun runtime, the native library and the highlighter's
+  wasm into one executable.
 - **bun manages dependencies and scripts.** Do not use npm or pnpm for installs — the
   lockfile is `bun.lock`.
+- **An idle druk collects its garbage once.** `collectGarbageWhenIdle`
+  (`src/core/idleGc.ts`, started in `Root.tsx`) checks every 5s and runs `Bun.gc(true)`
+  after two checks with no rendered frame (the renderer's `frame` event) and under half a
+  core, then waits for the next burst. An idle druk draws no frames — there is no caret
+  blink — so anything that starts redrawing on a timer keeps this from ever running.
 - **The runtime's warnings go to `$XDG_STATE_HOME/druk/druk.log`**, not the terminal:
   once the renderer owns the screen, stderr *is* the editor
   ([#100](https://github.com/letstri/druk/issues/100)). `divertWarnings`
@@ -948,7 +1029,7 @@ that are why a preview build's card still points at production.
   per-test timeout never fires and only SIGKILL ends the worker. Separate processes are
   not that bug; the script's per-file cap is a backstop either way. Concurrency is what
   the harness's `DRUK_TEST_SLOW` is for: files running together starve each other's
-  renderer and tree-sitter threads, so `until()` stretches every wall-clock deadline by
+  renderer and git subprocesses, so `until()` stretches every wall-clock deadline by
   that factor **and its own poll interval with it** — a poll is a frame flush, ~16ms of
   CPU, so polling every 15ms under load starves the very highlight or git read being
   waited for; `test/conflict-editor.test.tsx` failed in CI on exactly that. Raising
@@ -1008,8 +1089,7 @@ notices. Six things about that are easy to break:
 
 - **Assets must be static `with { type: 'file' }` imports.** Bun embeds only what it can
   see at build time, so a computed specifier or an `import.meta.resolve` call leaves the
-  binary without that file. Every grammar and query goes through
-  `src/languages/grammars.ts` for this reason. A library that resolves a sibling asset
+  binary without that file. A library that resolves a sibling asset
   at runtime cannot work inside Bun's compiled filesystem either: it has to be given
   the bytes, from an import spelled the same way.
 - **`index.tsx` must keep the app behind its dynamic import.** `core/assets.ts` stages
@@ -1135,15 +1215,16 @@ dependency rule, and recipes for the extension points:
 
 | Want to add a… | Edit |
 | --- | --- |
-| language | a `languages` entry in a market manifest — `extensions/<language>/extension.json`, then `bun run extensions`. `grammar` is `{"vendored": "<key in src/languages/grammars.ts>"}` for one druk embeds, `{"bundled": true}` for one OpenTUI carries — but check its query first: OpenTUI's queries gate captures behind `#lua-match?` predicates its worker never evaluates, so such a pattern matches *everything*, which is why typescript/javascript point at the vendored tsx grammar rather than the bundled pair — or `{"wasm": "…", "query": "…"}` for files in the extension folder. `patterns` are `{group, re, flags}` (regex as a string) for a format with no usable grammar; `extensions` / `filenames` / `filenamePattern` claim the names OpenTUI resolves none of. Adding a *vendored* grammar is still a source change: two static imports in `src/languages/grammars.ts`. A grammar that leaves another language's code as one opaque token (vue's `<script>` body is a single `raw_text`) captures that span as `@injection.<filetype>` in its query, and `resolveInjections` (`src/languages/highlight.ts`) reparses it with that filetype's grammar — one level deep, and skipped when no registered language carries that grammar. A span may be a few characters as easily as a whole block: a Vue directive's value (`v-if="a > b"`, `:style="{ w: n + 'px' }"`) is captured that way too, which is what paints the template's own logic as the expressions it is written in rather than as one string. Leaving the coarse `@string` capture over such a span is deliberate — injected captures win the characters they share, so what stays string-coloured is the quotes, the gaps between tokens, and a value the injected grammar made nothing of |
-| language server | a `languageServers` entry in a market manifest — `extensions/<language>/extension.json`, then `bun run extensions`. `install` is `{"kind": "npm", "packages": […]}` or `{"kind": "download", "urls": {"<platform>-<arch>": "…"}}` when druk can fetch it itself, and `{"kind": "manual", "command": "…"}` for a line to print — a `download` carries a `command` too, for the machines the release has no build for; `settings` is the server's own configuration object, passed through unvalidated (it is the *server's* shape, not druk's) and given to it both ways the protocol offers — answered to every `workspace/configuration` item and pushed once as `didChangeConfiguration`. Several servers may claim one filetype and all of them are spawned; users override per-server with the `lspServers` setting, which can only *replace* a command some extension declared (an empty one disables that server alone). A server whose command depends on what the project installed goes in `projectCommand` (`src/lsp/project.ts`) instead, which every server consults first, walking up from the *open file's* directory rather than reading `rootDir` alone — a workspace package, a folder of checkouts and druk opened on `src/` all keep their `node_modules` elsewhere, and a TypeScript 7 (or `@typescript/native-preview`) project nested one level down was otherwise handed to typescript-language-server; on Windows the `.cmd` beside npm's sh shim is the file to run, spawned through a shell — that part is code, and stays in `src/`, as does anything a manifest cannot spell: `initialize` options are `initializationOptionsFor` in `src/app/lsp.ts`, which is where typescript's tsdk and `vue-typescript`'s plugin path (a directory, found by `vuePluginLocation`) are worked out |
+| language | a row in `LANGUAGES` (`src/languages/index.ts`) naming the `@pierre/highlights` lexer (`isSupportedLanguage` lists them) and the file extensions it claims. Pierre's token names reach the theme through `PIERRE_GROUP` and the dotted walk in `styleIdForGroup` (`src/languages/highlight.ts`) — map a new name there only when the theme spells it otherwise |
+| language server | a row in `SERVERS` (`src/lsp/servers.ts`): `command`, the `filetypes` it serves, and `install` — `{kind: 'npm', packages}` for druk to fetch, `{kind: 'manual', command}` for a line to print. `settings` is the server's own configuration object, passed through unvalidated and given to it both ways the protocol offers. Several servers may claim one filetype and all of them are spawned; users override per server with `lspServers`, which can only *replace* a command (an empty one disables that server). A server whose command depends on what the project installed goes in `projectCommand` (`src/lsp/project.ts`), which walks up from the *open file's* directory; `initialize` options are `initializationOptionsFor` in `src/app/lsp.ts` |
 | mermaid diagram type | a parser in `src/core/mermaid/parse.ts` answering one of the models in `model.ts`, and a renderer for it in `index.ts`. A type that is a graph of boxes needs no renderer — map it onto `GraphDiagram` and `graph.ts` lays it out. Lines are drawn as the directions they leave a cell in (`canvas.ts`), never as characters, so corners and crossings resolve themselves; `set`/`text` are for glyphs that must win over a line. A type nothing draws must parse to `unsupported`, which is what makes the fence fall back to its source |
 | theme | a `themes` entry in a market manifest — `extensions/<family>/extension.json`, one extension per palette family (catppuccin carries its four flavors), then `bun run extensions`. Only `dark` and `light` are built in, in `src/themes/`, because the defaults name them. Chrome roles that are a *relationship* between two colours (`border`, `sidebarBg`, `solidBg`) are derived in `colorsFor` there and are never listed by a theme. A `syntax` map lists *root* scopes and the sub-scopes it wants to differ: `styleIdForGroup` walks `type.builtin` → `type` by itself, and `FALLBACK_GROUP` (`src/languages/highlight.ts`) is what saves a root the theme never heard of — `attribute` → `property`, `constructor` → `function`, `namespace` → `type`. A group nothing resolves to paints as plain text, which is why that walk decides membership with `getStyle` and not with `getStyleId`: the native style table invents an id for any name it is asked about, so `getStyleId` never answers null. Neither walk reaches the *markdown renderable*, which asks the native table by name and gets nothing for a dotted group it does not hold: `markdownGroups` there registers the levelled heading captures (`markup.heading.1`…`.6`), `markup.raw.block`, the list checkboxes, `conceal` and `default` off the theme's own `markup.*`, without which a rendered heading paints as plain text and a table cell's prose takes `TextTable`'s white — invisible on a light theme |
-| icon theme | an `icons` entry in a market manifest — one codepoint per glyph, since the tree gives it the arrow's single column, and a two-cell glyph is dropped rather than drawn (a Nerd Font one is not two-cell, wherever in the private-use planes it sits). A map's value may name an entry in `definitions`, whose `open` is the expanded form of a folder, so a set of thousands lists each icon once. `unicode` alone is built in (`src/icons/index.ts`), being the set any font already has |
+| icon theme | an `icons` entry in a market manifest — one codepoint per glyph, since the tree gives it the arrow's single column, and a two-cell glyph is dropped rather than drawn (a Nerd Font one is not two-cell, wherever in the private-use planes it sits). A map's value may name an entry in `definitions`, whose `open` is the expanded form of a folder, so a set of thousands lists each icon once. `unicode` alone is built in (`src/icons/index.ts`), being the set any font already has. `views` maps the sidebar strip's views (`files`, `git`, `review`, `extensions`) to a glyph drawn before each name — Codicons in the Nerd and Material sets, VS Code's activity-bar glyphs — and a strip too narrow for `icon name` draws the icons alone, where it would otherwise fall back to initials |
 | extension contribution kind | a list on the manifest (`src/extensions/manifest.ts`) parsed into `Extension` (`src/extensions/types.ts`), registered in `loadExtensions` (`src/extensions/index.ts`), and a `register…`/`clearExtension…` pair on whichever registry owns it — the registry has to be read through a function everywhere, since extensions load after the modules that list its contents are evaluated |
 | tooltip on a chrome button | `useTooltip('<command id>')` on the element (`src/ui/tooltip.ts`), plus `ref` on its box — `TooltipLayer` draws every registered target, so nothing else has to change. A chord in force is what makes a tooltip exist at all: an unbound command draws nothing, the chord being the only thing a tooltip ever says |
+| right-click menu | a list of entries in `src/app/contextMenu.ts` — a command id (the palette's label, chord and action, found in the keymapped tree so a rebind renames the hint), `null` for a separator, or a `MenuItem` of its own — and `overlays.setMenu({ x, y, items })` from the surface's `onMouseDown` when `event.button === 2`. Select what was clicked before opening it: the commands act on the selection |
 | filterable modal list | `FilterList` (`src/ui/FilterList.tsx`) — the query field, the fixed-height window of rows and the footer. Matching and keys stay with the caller: the command palette filters on a submenu trail and walks into it, which no shared predicate spells. A caller passes its already-filtered items, the selected index and a row renderer; `windowAround` does the scrolling |
-| scroll that must survive a layout pass | `retryFrames` (`src/ui/list.ts`) — a scrollbox clamps an offset against the height it still has, and the layout pass writes the new one later than any macrotask, so one shot lands short. The callback reports whether it landed; `defer` waits a macrotask first, for a reveal that grows the list. A sidebar view is unmounted whenever another takes the slot, so `createScrollList` takes a key and keeps that view's offset in `kept`, restoring it on the next mount unless a reveal has already moved the list — which is what stops a walk between the tree and the git panel from re-scrolling both every time. `forgetScroll` drops the offsets where a fresh look is wanted instead: closing the sidebar (`toggleSidebar`) and the workspace remount, both of which then centre the cursor again. `keptScroll`/`keepScroll` are the same store for a page that is a tab and so unmounts behind every other one — `DiffPage` (keyed by its `scrollKey`, one per page kind) restores its offset on mount and re-measures once it lands, the sticky header being read off renderables, and skips the reveal for the file it already served, or coming back to the tab would throw the reader at that file's first change |
+| scroll that must survive a layout pass | `retryFrames` (`src/ui/list.ts`) — a scrollbox clamps an offset against the height it still has, and the layout pass writes the new one later than any macrotask, so one shot lands short. The callback reports whether it landed; `defer` waits a macrotask first, for a reveal that grows the list. A sidebar view is unmounted whenever another takes the slot, so `createScrollList` takes a key and keeps that view's offset in `kept`, restoring it on the next mount — the row it last revealed is kept beside it, and a mount reveal of that same row (or of any row, when it revealed none) is dropped while the offset is put back, while a reveal of a *different* row (Reveal open file from the git view) wins — which is what stops a walk between the tree and the git panel from re-scrolling both every time. `forgetScroll` drops the offsets where a fresh look is wanted instead: closing the sidebar (`toggleSidebar`) and the workspace remount, both of which then centre the cursor again. `keptScroll`/`keepScroll` are the same store for a page that is a tab and so unmounts behind every other one — `DiffPage` (keyed by its `scrollKey`, one per page kind) restores its offset on mount and re-measures once it lands, the sticky header being read off renderables, and skips the reveal for the file it already served, or coming back to the tab would throw the reader at that file's first change |
 | previewable value | `preview` + `restore` on the palette `Command` (`src/app/commands.ts`) or on a row's `select` (`src/ui/SettingsView.tsx`) — `preview` paints while the selection sits on the value, `restore` runs when the list is torn down, so it must put back what the config says rather than remember what it replaced |
 | setting | `src/core/config.ts` (`Config`, `DEFAULTS`, `VALIDATORS` — one validator per key, since the project file is read key by key) + a row in `src/app/settings.ts` (`specs`, with the `key` it edits — `boolRow(section, key, label)` is the whole of an on/off one, message included, and takes a `notice` where that message is not `<label> on/off`) so the settings page shows it — the page windows its rows to the terminal height, so a test that asserts on a late row needs a tall terminal or arrow keys to reach it (the wheel moves that window too, leaving the selection where the keyboard left it — a test wheeling it needs a flush per tick, OpenTUI's scroll acceleration dropping events sent faster than its minimum interval) |
 | editor-slot page | `Page` (`src/ui/PanelHeader.tsx`) is the shell — the solid background and the title/hints bar every one of them draws — then a `PageKind` in `src/app/workspace.ts`, a `Show` in `App.tsx` over the editor column (zIndex 60) keyed on `workspace.page()`, and a view that takes `width` / `focused` / `blocked` / `onClose` — Settings, LSP status, and the four diff pages (`DiffPage`, whose `DiffSection` the document controller imports). A new *diff* is not a new page component: it is a source — entries and a loader — on a `createDiffDocument`, and `diffPageProps` in `App.tsx` is what every diff page shares. A page is a **tab**: its id is `druk://<kind>` (`pageId`/`pageKindOf`), it sits in `views()` beside the file paths, and one kind is one tab — `openPage` lands on the one already open, `closePage` closes it. `page()` is the kind the *active* tab names; `pageOpen(kind)` whether its tab exists at all, which is what a refresh asks — a page keeps its state while another tab is read. A page owning state outside the workspace registers `workspace.onPageClose(kind, …)` so closing the tab tears it down, and `App.tsx` mirrors the other way with an effect, so a view that closes itself takes its tab with it. `activePath()` deliberately keeps naming the file *under* the page, so landing on a page tab leaves the editor's buffer, cursor, vim mode and undo stack alone |
@@ -1151,11 +1232,12 @@ dependency rule, and recipes for the extension points:
 | keybinding | a row in `BINDABLE` (`src/app/keymap.ts`) plus a handler under the same id in `src/app/keyboard.ts` — or, for an editor-only key, `src/ui/EditorPane.tsx` — advertised in `src/ui/keys.ts` (feeds the footer hints, help overlay, Ctrl+K peek and the welcome screen), with the row's `ids` naming the commands it spells out |
 | footer hint | `hint` on the key's row in `src/ui/keys.ts`, scoped to any `KeyScope` — or, for a panel letter the help table lists as one combined row, an entry in `PANEL_HINTS` there. Ranked, and the footer cuts from the tail, so a hint's rank is its survival on a narrow terminal. The status bar reads `panes.keyPane()`, so a panel's hints replace the tree's while it shows. One that depends on where the caret is goes through `hintsFor`'s `extra` argument instead, built in `StatusBar` from `chordFor` so a rebind renames it: `goto.file` is offered only while `hasPathAt` (`src/core/imports.ts`) says the cursor is on a path or a module specifier — a syntactic check, since a bare `'bun'` resolves through the language server and nothing on disk can be asked about it per keystroke, and `goto.definition` while some extension declares a server for the open file's filetype (`resolveServers`, the specs rather than a running client — spawning one to answer a hint is a side effect a memo may not have, and an uninstalled server is an offer druk already makes), `goto.calls` on the same test |
 | git error message | a row in `KNOWN` in `src/core/git.ts`, with the git output it matches pinned in `test/git.test.tsx` |
+| Rex pane | a Rex method through `rex.client().request(…)` in `src/app/rexPanes.tsx` (`rex api describe <method>` is the schema); a command a view offers goes on `ViewPanes` (`src/app/shared.ts`), bound in `App.tsx` to that view's own block. A side pane is `<App shared pane/>`, so a feature reaches it by being in `App` — what must exist once per project goes on `SharedProject` and is built only when `props.shared` is absent, and what writes to `process.stdout` or watches the disk for buffers is skipped when `props.pane` is set |
 | workspace-switcher entry | `workspaceEntries` in `src/core/workspaces.ts` — every path there is `resolvedPath`'d, since `git worktree list` prints the symlink-resolved spelling (`/private/var/…`) and the folder druk was opened with is the other one, and without that the workspace you are in is listed twice and marked current neither time. `src/app/workspaces.ts` is the offer and the checks; the *switch* is `Root.tsx`, which remounts `<App/>` — nothing may try to move an existing controller onto another `rootDir` |
 | terminal progress | the one status slot (`src/app/status.ts`) — a git mutation, bulk file op or install occupies it. A background operation takes it with `claimBusy`, which hands back the release and refuses to hand back anything else: an install that finds the slot taken runs without it rather than clearing a bulk delete's counter, since that would idle the bar mid-rewrite *and* reopen `whileFree` for a second op. `setBusy` is for updating a count already claimed. `reportProgress` (`src/core/progress.ts`) writes OSC 9;4 so Ghostty, WezTerm, iTerm2, kitty, Windows Terminal and recent VTE draw their own loader; an unsupported terminal is a no-op, and an exit hook puts the indicator out where `onCleanup` never runs |
 | market extension | a folder under `extensions/` holding `extension.json`, then `bun run extensions` to regenerate `extensions/index.json` — `test/extensions-repo.test.ts` fails when the committed index is stale, and bumping the manifest `version` is what makes installed copies see an update |
 | row in the extensions panel | `src/app/extensionsPanel.ts` (the cursor, the fold state and what Enter does); `src/ui/ExtensionsPanel.tsx` owns the `ExtensionRow` type, draws whatever `rows()` returns and reports clicks, and the keys live in `src/app/keyboard.ts` beside the tree's and the git panel's. Row/view-model types live in the ui component and the controller imports them — the `SettingRow` arrangement, enforced by `test/boundaries.test.ts` |
-| sidebar view | `SidebarView` in `src/ui/SidebarTabs.tsx` — the view itself is `Panel` + `PanelHeader` + `PanelList`, all in `src/ui/PanelHeader.tsx` bar the last: `Panel` is the outer column (its `flexBasis={0}` is load-bearing), `PanelHeader` the title row, which draws the view's name uppercase as VS Code does and takes that view's own buttons as children (`CollapseAll` is the `▴` two of them share), and `PanelList` (`src/ui/PanelList.tsx`) the windowed scrollbox — it takes `createScrollList`'s handle and the *whole* row list, renders the window and keeps the spacers that hold the scrollable extent honest, so a panel writes only its own row. (add a `short` initial — the strip falls back to those in a narrow sidebar), a branch in `App.tsx`'s sidebar, one in `keyboard.ts`'s pane switch, a `KeyScope` in `src/ui/keys.ts` with a `SCOPE_LABELS` entry in `KeyPeek.tsx`, nothing on `src/app/panes.ts` (`toggleView` takes the view's name), and its place in the Shift+Tab cycle, which is spelt out as one `showView` per pane block in `keyboard.ts` rather than held as a list |
+| sidebar view | `SidebarView` in `src/ui/SidebarTabs.tsx` — the view itself is `Panel` + `PanelHeader` + `PanelList`, all in `src/ui/PanelHeader.tsx` bar the last: `Panel` is the outer column (its `flexBasis={0}` is load-bearing), `PanelHeader` the header row, which draws no title (the strip above already names the view) and takes a `lead` — the project name, the branch — and that view's own buttons as children (`CollapseAll` is the `▴` two of them share), and `PanelList` (`src/ui/PanelList.tsx`) the windowed scrollbox — it takes `createScrollList`'s handle and the *whole* row list, renders the window and keeps the spacers that hold the scrollable extent honest, so a panel writes only its own row. (add a `short` initial — the strip falls back to those in a narrow sidebar), a branch in `App.tsx`'s sidebar, one in `keyboard.ts`'s pane switch, a `KeyScope` in `src/ui/keys.ts` with a `SCOPE_LABELS` entry in `KeyPeek.tsx`, nothing on `src/app/panes.ts` (`toggleView` takes the view's name), and its place in the Shift+Tab cycle, which is spelt out as one `showView` per pane block in `keyboard.ts` rather than held as a list |
 | branch-comparison behaviour | git queries and models in `src/core/git.ts`, state and caches in `src/app/comparison.ts`, rows in `ComparePanel`; the detail is the diff page over a `comparisonSource` (`src/app/diffSources.ts`) |
 | diff source | entries and a loader on `createDiffDocument` (`src/app/diffDocument.ts`) — `comparisonSource` in `src/app/diffSources.ts` already reads any two-sided git range, and `createWorkingChanges` (`src/app/workingChanges.ts`) is the one with an index and a working tree — then a `PageKind` and a `DiffPage` in `App.tsx`. A per-file action (stage, viewed) is `stage`/`viewed` on the entry plus `onAction`; page keys of its own go through `onKey` and are named in `keys`, and what the page says at the top is a `DiffHeading` (`title`, `ref`, `state`, `byline`, `aside`) |
 | review row or key | `src/app/review.ts` (the notes, their replies, the fetched comments, the rows and what Enter does); `ui/ReviewPanel.tsx` draws `rows()` and reports clicks, the keys sit in `keyboard.ts` beside the git panel's, and the note's shape and where it is persisted are `src/core/review.ts`. A reply is a note carrying `parent`, so anything that lists remarks reads `threadStarts()` rather than `notes()` — a thread is one mark, one heading count and one card |
@@ -1232,7 +1314,8 @@ What that table holds is also what `BINDABLE` may not take: bare Ctrl+←/→ is
 textarea's word motion — the chord every editor on Linux and Windows uses for it — and
 the keymap runs *before* the textarea, so a binding there does not shadow the editor
 key, it deletes it. Previous/next tab carried it as an alias and is down to
-Ctrl+Opt+←/→ and Ctrl+PgUp/PgDn for that reason.
+Ctrl+Shift+[/], Ctrl+Opt+←/→ and Ctrl+PgUp/PgDn for that reason — the first needs the
+kitty protocol, where it arrives as `[` with Shift rather than as `{`.
 
 Text is selectable with the mouse in the editor's buffer and in a diff pane, and
 nowhere else: every text renderable is selectable by default, so a drag across a tree
@@ -1353,6 +1436,15 @@ rediscover the trade. When a bump makes one of its entries obsolete — a setter
 event lands, a style attribute becomes expressible — delete the custom code and the row
 together, and bump the OpenTUI version its header is checked against.
 
+### One process, several renderers
+
+A Rex side pane is a second renderer in the same process, so module-level state in `ui/`
+is per renderer or it is wrong: key it by `useRenderer()` (`keptFor` in `src/ui/list.ts`,
+the tooltip registry's `owner`, `servedBy` in `DiffPage`) rather than by a string that both
+panes would use, and never write to `process.stdout` from a view — it is the main pane's
+terminal. A value that really is project-wide (the theme, the config, the syntax style)
+stays global.
+
 ### Comments
 
 Default to **not** writing one. Assume a competent TypeScript reader: they need the "why
@@ -1427,12 +1519,11 @@ Highlight helpers live in `test/syntax.ts` instead — `parseHighlights()` and
 `allSegments()` — so a unit test can use them without pulling in `<App/>`. Five rules the
 harness exists to encode:
 
-- **A test process starts with the preinstalled extensions and nothing else.**
-  `test/setup.ts` registers them, so typescript, json, markdown, html, css, yaml,
-  toml, dotenv and diff highlight as they do on a real first run. Anything else — Go, Python,
-  tsrx, a market theme — needs `loadMarketExtensions()` at the top of the file, which
-  reads this repository’s `extensions/` folder as an extensions folder. A test that asserts
-  on a *missing* extension (the market’s install offer) must not call it.
+- **A test process starts with no extensions.** The nine languages are compiled in, so
+  they highlight with nothing loaded. A market theme or icon set needs
+  `loadMarketExtensions()` at the top of the file, which reads this repository’s
+  `extensions/` folder as an extensions folder. A test that asserts on a *missing*
+  extension (the market’s offer for a theme the config names) must not call it.
 
 - **Yield before capturing.** The reconciler flushes on a macrotask; a frame captured
   straight after a key still shows the previous state. `press()`/`settle()` handle it.
@@ -1452,10 +1543,25 @@ harness exists to encode:
 - **Poll for what you are waiting for.** `until()` renders until a condition holds, so a
   watcher event or an async highlight costs what it actually takes. A fixed
   `settle(t, 400)` is right only when the assertion is that *nothing* happened.
+- **No test reaches Rex or the real state folder.** `test/setup.ts` deletes `REX_SERVER`,
+  `REX_SESSION` and `REX_BLOCK` (the suite may run inside a Rex pane, and `createRexSession`
+  would attach to it) and points `XDG_STATE_HOME` at a temp folder, where untitled tabs live.
+  `test/rex.test.ts` drives the Rex client against a fake server on a Unix socket
+  (`test/fakeRex.ts`, which records every request and answers `session.new_split`);
+  `test/rex-pane.test.tsx` sets the REX_* variables itself, plays the pane's side of the
+  socket and deletes them again after each test.
 - **The clipboard is in-memory under test.** `test/setup.ts` sets `DRUK_CLIPBOARD=off`, which
   makes `src/core/clipboard.ts` keep the text in a variable instead of spawning `pbcopy` — the
   suite runs on a machine someone is using, and a copy test otherwise takes their clipboard.
   Copy and paste still round-trip, so nothing is gated on a clipboard tool being on PATH.
+- **One app at a time.** A syntax style belongs to one renderer's native scene
+  (`setStyleOwner` in `src/languages/highlight.ts`, set from `Root.tsx`), so `launch()`
+  destroys every harness it made before. A test comparing two launches reads what it
+  needs from the first before starting the second.
+- **`launch()` waits for the first git read** in a repository (the `⎇` in the footer);
+  anything later — ahead/behind counts, a diff — is still an `until()`. A test that polls
+  `git status` itself passes `--no-optional-locks`, or its poll takes `.git/index.lock`
+  from the commit it is waiting for.
 - **A fixture lives as long as its file.** `test/setup.ts` deletes every registered
   directory in a global `afterAll`, so nothing may expect one to outlive the file that
   made it. The sweep is not tidiness: a full run creates some three thousand temp

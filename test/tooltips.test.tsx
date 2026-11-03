@@ -57,8 +57,8 @@ async function rest(t: Harness, text: string) {
 const kitty = { kittyKeyboard: true }
 
 const TIP = ' Ctrl+G '
-const GIT_TIP = ` Ctrl+${ALT}+G `
-const EXT_TIP = ` Ctrl+${ALT}+X `
+const GIT_TIP = ` Ctrl+Shift+G `
+const BACK_TIP = ` Ctrl+${ALT}+Z `
 
 describe('tooltip placement', () => {
   test('a control near the top is annotated below it, one near the bottom above', () => {
@@ -167,13 +167,13 @@ describe('hover tooltips', () => {
     await openFile(t, 'a.ts')
     await rest(t, 'Git')
     expect(t.captureCharFrame()).toContain(GIT_TIP)
-    const ext = cellOf(t, 'Ext')
-    await t.mockMouse.moveTo(ext.x, ext.y)
+    const back = cellOf(t, '←')
+    await t.mockMouse.moveTo(back.x, back.y)
     await settle(t, 100)
     const frame = t.captureCharFrame()
     expect(frame).not.toContain(GIT_TIP)
-    expect(frame).not.toContain(EXT_TIP)
-    await untilFrame(t, EXT_TIP)
+    expect(frame).not.toContain(BACK_TIP)
+    await untilFrame(t, BACK_TIP)
   })
 
   test('a hover chip sits against its button, not shifted off a neighbour', async () => {
@@ -187,8 +187,8 @@ describe('hover tooltips', () => {
     await until(t, () => t.captureCharFrame().includes('▴'))
     await openFile(t, 'a.ts')
 
-    const at = await rest(t, 'Ext')
-    const tip = `Ctrl+${ALT}+X`
+    const at = await rest(t, 'Git')
+    const tip = `Ctrl+Shift+G`
     const tipRow = t
       .captureCharFrame()
       .split('\n')
@@ -253,8 +253,8 @@ describe('holding Ctrl', () => {
     await settle(t, HELD)
     const frame = t.captureCharFrame()
     expect(frame).toContain(`Ctrl+${ALT}+Z`)
-    expect(frame).toContain(`Ctrl+${ALT}+X`)
-    expect(frame).not.toContain('Extensions panel')
+    expect(frame).toContain(`Ctrl+Shift+G`)
+    expect(frame).not.toContain('Source control')
   })
 
   test('the buttons light up with the chords, so it is clear which runs which', async () => {

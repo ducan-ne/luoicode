@@ -1,5 +1,5 @@
 import type { KeyEvent, ScrollBoxRenderable } from '@opentui/core'
-import { useTerminalDimensions } from '@opentui/solid'
+import { useRenderer, useTerminalDimensions } from '@opentui/solid'
 import { createMemo, createSignal, onCleanup } from 'solid-js'
 
 import { ui } from '../themes'
@@ -16,22 +16,6 @@ export function windowAround<T>(
     Math.min(selected - size + lead, items.length - size)
   )
   return { rows: items.slice(start, start + size), start }
-}
-
-// OpenTUI floors the thumb at one virtual cell — half a row — which is too small to aim at.
-const MIN_THUMB_ROWS = 3
-
-// Two virtual cells per row, the unit the slider works in.
-function enlargeThumb(box: ScrollBoxRenderable) {
-  const slider = box.verticalScrollBar?.slider as unknown as
-    | { getVirtualThumbSize: () => number; height: number }
-    | undefined
-  if (!slider) {
-    return
-  }
-  const size = slider.getVirtualThumbSize.bind(slider)
-  slider.getVirtualThumbSize = () =>
-    Math.min(slider.height * 2, Math.max(size(), MIN_THUMB_ROWS * 2))
 }
 
 // Frames a scroll keeps re-trying: a list that mounts scrolled has no height for a pass or two.
@@ -91,60 +75,94 @@ export function restoreScroll(
 // `viewportCulling` still builds culled rows, and the Zig core stops a few thousand in.
 const OVERSCAN = 40
 
+// Per renderer: a Rex side pane's tree is not the main tree, though both are keyed `files`.
+interface Kept {
+  offsets: Map<string, number>
+  rows: Map<string, number>
+}
+const keptBy = new WeakMap<object, Kept>()
+
 // A sidebar view unmounts whenever another takes the slot; its offset comes back with it.
-const kept = new Map<string, number>()
+export function keptFor(renderer: object): Kept {
+  let kept = keptBy.get(renderer)
+  if (!kept) {
+    kept = { offsets: new Map(), rows: new Map() }
+    keptBy.set(renderer, kept)
+  }
+  return kept
+}
 
-// A closed sidebar or another workspace is a fresh start: the views centre their cursor again.
-export const forgetScroll = () => kept.clear()
-export const keptScroll = (key: string) => kept.get(key) ?? 0
-export const keepScroll = (key: string, top: number) => kept.set(key, top)
+// Cleared in place: a view unmounting after this still saves into the same maps.
+export const forgetScroll = (renderer: object) => {
+  const kept = keptFor(renderer)
+  kept.offsets.clear()
+  kept.rows.clear()
+}
 
-export function createScrollList(total: () => number, key?: string) {
-  const [scrollTop, setScrollTop] = createSignal(key ? keptScroll(key) : 0)
+// `scrollTop` and the viewport are in cells; `row`, `window` and `total` count rows of `rowHeight` cells.
+export function createScrollList(
+  total: () => number,
+  key?: string,
+  rowHeight: () => number = () => 1
+) {
+  const kept = keptFor(useRenderer())
+  const [scrollTop, setScrollTop] = createSignal(
+    key ? (kept.offsets.get(key) ?? 0) : 0
+  )
   const dimensions = useTerminalDimensions()
   let box: ScrollBoxRenderable | undefined
 
-  const page = () => dimensions().height + 2 * OVERSCAN
+  const page = () => Math.ceil(dimensions().height / rowHeight()) + 2 * OVERSCAN
   const window = createMemo(() => {
     const start = Math.max(
       0,
-      Math.min(scrollTop() - OVERSCAN, total() - page())
+      Math.min(
+        Math.floor(scrollTop() / rowHeight()) - OVERSCAN,
+        total() - page()
+      )
     )
     return { end: Math.min(total(), start + page()), start }
   })
 
-  let revealed = false
+  // A remount putting its kept offset back: revealing the row it left on would undo that.
+  let restoring = false
+  let lastRow = key ? kept.rows.get(key) : undefined
   let cancelReveal: (() => void) | null = null
   onCleanup(() => cancelReveal?.())
 
-  const reveal = (row: number, center = false) => {
+  const reveal = (index: number, center = false) => {
+    const moved = lastRow !== undefined && index !== lastRow
+    lastRow = index
+    if (restoring && !moved) {
+      return
+    }
+    restoring = false
     cancelReveal?.()
+    const h = rowHeight()
+    const row = index * h
     // Deferred: revealing a row can grow the list, and the scrollbox clamps against the old height.
     cancelReveal = retryFrames(
       () => {
         if (!box) {
           return true
         }
-        const was = box.scrollTop
         const { height } = box.viewport
         // Before the layout pass every row reads as off screen, and centring on that sticks.
         if (height === 0) {
           return false
         }
-        const shown = row >= box.scrollTop && row < box.scrollTop + height
+        const was = box.scrollTop
+        const shown = row >= was && row + h <= was + height
         if (center && !shown) {
           box.scrollTop = Math.max(0, row - Math.floor(height / 2))
-        } else if (row < box.scrollTop) {
+        } else if (row < was) {
           box.scrollTop = row
-        } else if (row >= box.scrollTop + height) {
-          box.scrollTop = row - height + 1
+        } else if (row + h > was + height) {
+          box.scrollTop = row + h - height
         }
-        revealed ||= box.scrollTop !== was
         // Read it back: the box clamps to its own extent, and the wrong slice renders otherwise.
         setScrollTop(box.scrollTop)
-        return (
-          height > 0 && row >= box.scrollTop && row < box.scrollTop + height
-        )
+        return row >= box.scrollTop && row + h <= box.scrollTop + height
       },
       { defer: true }
     )
@@ -157,27 +175,34 @@ export function createScrollList(total: () => number, key?: string) {
         setScrollTop(top)
       }
     })
-    enlargeThumb(el)
     const top = scrollTop()
     if (top > 0) {
+      restoring = true
+      let left = TRIES
       onCleanup(
         retryFrames(() => {
-          // A reveal is this moment's intent; the remembered offset is the last one's.
-          if (revealed) {
+          if (!restoring) {
             return true
           }
+          left -= 1
           el.scrollTop = top
-          return el.scrollTop === top
+          restoring = el.scrollTop !== top && left > 0
+          return !restoring
         })
       )
     }
   }
 
   if (key) {
-    onCleanup(() => keepScroll(key, scrollTop()))
+    onCleanup(() => {
+      kept.offsets.set(key, scrollTop())
+      if (lastRow !== undefined) {
+        kept.rows.set(key, lastRow)
+      }
+    })
   }
 
-  return { ref, reveal, window }
+  return { ref, reveal, rowHeight, window }
 }
 
 // A function, not a constant: the palette is a store, so an object built at import time freezes.

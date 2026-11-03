@@ -7,10 +7,12 @@ export const HELP = `druk — terminal code editor
 
 Usage: druk [path]
        druk diffs [path]
+       druk git [path]
        druk update
 
   path            file or directory to open (default: the current directory)
   diffs           open on the uncommitted changes, sidebar hidden
+  git             open on the source-control panel, no tabs restored
   update          upgrade druk itself, however it was installed
 
 Options:
@@ -27,6 +29,11 @@ export function flagOutput(arg?: string): string | null {
   }
   return null
 }
+
+// A launch mode opens with no tabs and leaves the saved session alone.
+export type LaunchMode = 'diffs' | 'git'
+
+export const LAUNCH_MODES: readonly string[] = ['diffs', 'git']
 
 export interface Target {
   rootDir: string

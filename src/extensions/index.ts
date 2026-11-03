@@ -5,10 +5,7 @@ import { createSignal } from 'solid-js'
 
 import { CONFIG_FILE, PROJECT_CONFIG_DIR } from '../core/config'
 import { clearExtensionIconThemes, registerIconTheme } from '../icons'
-import { clearExtensionLanguages, registerLanguage } from '../languages'
-import { clearExtensionServers, registerServer } from '../lsp/servers'
 import { clearExtensionThemes, registerTheme } from '../themes'
-import { builtinExtensions } from './builtin'
 import { parseManifest } from './manifest'
 import type { Extension, ExtensionLoad, ExtensionProblem } from './types'
 
@@ -67,16 +64,10 @@ export function loadExtensions(
 ): ExtensionLoad {
   clearExtensionThemes()
   clearExtensionIconThemes()
-  clearExtensionLanguages()
-  clearExtensionServers()
 
   const off = new Set(disabled)
   const problems: ExtensionProblem[] = []
   const found = new Map<string, Extension>()
-
-  for (const extension of builtinExtensions()) {
-    found.set(extension.id, extension)
-  }
 
   for (const source of [
     ...manifestsIn(userDir),
@@ -96,19 +87,16 @@ export function loadExtensions(
       })
       continue
     }
-    const parsed = parseManifest(raw, source, dirname(source))
+    const parsed = parseManifest(raw, source)
     problems.push(...parsed.problems)
     const { extension } = parsed
     if (!extension) {
       continue
     }
     const held = found.get(extension.id)
-    // A built-in updates with druk itself; named rather than skipped, so the copy can be deleted.
     if (held) {
       problems.push({
-        reason: held.builtin
-          ? `"${extension.id}" ships with druk and updates with it — delete this copy`
-          : `"${extension.id}" is already loaded from ${held.source}`,
+        reason: `"${extension.id}" is already loaded from ${held.source}`,
         source,
       })
       continue
@@ -127,12 +115,6 @@ export function loadExtensions(
     }
     for (const icons of extension.icons) {
       registerIconTheme(icons)
-    }
-    for (const language of extension.languages) {
-      registerLanguage(language)
-    }
-    for (const server of extension.servers) {
-      registerServer(server)
     }
   }
 
