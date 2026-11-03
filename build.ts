@@ -47,7 +47,8 @@ export async function buildTarget(
   const outfile = `${outdir}/${binaryName(target)}`
   const result = await Bun.build({
     compile: {
-      aot: true,
+      // An AOT build (bun 1.4.4-canary) can freeze in layout before the first frame.
+      aot: false,
       // druk opens inside other people's projects, whose bunfig.toml `preload` would kill startup.
       autoloadBunfig: false,
       autoloadDotenv: false,
