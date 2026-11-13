@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { ui } from '../src/themes'
@@ -121,6 +121,32 @@ test('a save under the page refreshes the stacked diffs', async () => {
   writeFileSync(join(dir, 'a.ts'), 'GAMMA\n')
   await untilFrame(t, '+ GAMMA')
   expect(t.captureCharFrame()).toContain('+ BETA')
+})
+
+test('an outside edit to a closed, already-changed file reaches the page', async () => {
+  const dir = repo({ 'a.ts': 'alpha\n', 'b.ts': 'beta\n' })
+  writeFileSync(join(dir, 'a.ts'), 'ALPHA\n')
+
+  const t = await launch(dir, {}, { height: 40 })
+  await runCommand(t, 'Show all changes')
+  await untilFrame(t, '+ ALPHA')
+  writeFileSync(join(dir, 'a.ts'), 'GAMMA\n')
+  await untilFrame(t, '+ GAMMA')
+})
+
+test('a write in an ignored folder is not a change, a write beside it is', async () => {
+  const dir = repo({ '.gitignore': 'target/\n', 'a.ts': 'alpha\n' })
+  mkdirSync(join(dir, 'target'))
+  mkdirSync(join(dir, 'src'))
+  writeFileSync(join(dir, 'a.ts'), 'ALPHA\n')
+
+  const t = await launch(dir, {}, { height: 40 })
+  await runCommand(t, 'Show all changes')
+  await untilFrame(t, '+ ALPHA')
+  writeFileSync(join(dir, 'target', 'build.o'), 'BUILD\n')
+  writeFileSync(join(dir, 'src', 'new.ts'), 'FRESH\n')
+  await untilFrame(t, '+ FRESH')
+  expect(t.captureCharFrame()).not.toContain('BUILD')
 })
 
 test('a in the source-control panel opens the page', async () => {

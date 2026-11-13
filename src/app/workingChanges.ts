@@ -19,8 +19,10 @@ const AREA_BADGE: Record<ChangeArea, string | null> = {
   unstaged: null,
 }
 
-// FIFO cap on whole file texts; a byte budget if a repo needs one.
-const BLOB_CACHE_LIMIT = 256
+// FIFO cap on cached text, in UTF-16 code units.
+const BLOB_CACHE_CHARS = 64 * 1024 * 1024
+// Specs per `cat-file --batch`, so one call's output stays under the subprocess cap.
+const PREFETCH_BATCH = 256
 
 export function createWorkingChanges(deps: {
   rootDir: string
@@ -33,20 +35,27 @@ export function createWorkingChanges(deps: {
 
   // Keyed `<repo>\0<spec>`; the whole map goes when git moves — a blob is whatever `revision` says.
   const blobs = new Map<string, string | null>()
+  let blobChars = 0
   let blobRevision = -1
   const blobKey = (repo: string, spec: string) => `${repo}\0${spec}`
   const freshBlobs = () => {
     if (git.revision() !== blobRevision) {
       blobs.clear()
+      blobChars = 0
       blobRevision = git.revision()
     }
   }
   const remember = (repo: string, texts: Map<string, string | null>) => {
     for (const [spec, text] of texts) {
-      blobs.set(blobKey(repo, spec), text)
+      const key = blobKey(repo, spec)
+      blobChars -= blobs.get(key)?.length ?? 0
+      blobs.set(key, text)
+      blobChars += text?.length ?? 0
     }
-    while (blobs.size > BLOB_CACHE_LIMIT) {
-      blobs.delete(blobs.keys().next().value!)
+    while (blobChars > BLOB_CACHE_CHARS && blobs.size > 0) {
+      const [key, text] = blobs.entries().next().value!
+      blobs.delete(key)
+      blobChars -= text?.length ?? 0
     }
   }
   const blobText = (repo: string, spec: string): string | null => {
@@ -98,8 +107,12 @@ export function createWorkingChanges(deps: {
       wanted.set(spec.repo, set)
     }
     for (const [repo, specs] of wanted) {
-      if (specs.size > 0) {
-        remember(repo, blobTexts(repo, [...specs]))
+      const list = [...specs]
+      for (let at = 0; at < list.length; at += PREFETCH_BATCH) {
+        if (blobChars >= BLOB_CACHE_CHARS) {
+          return
+        }
+        remember(repo, blobTexts(repo, list.slice(at, at + PREFETCH_BATCH)))
       }
     }
   }
@@ -167,9 +180,10 @@ export function createWorkingChanges(deps: {
       byKey.set(slotKey(change.path, change.area), change)
     }
     prefetch(ordered)
+    // Before the new list: it re-reads what was loaded, and the new list loads itself.
+    doc.reload()
     doc.setEntries(ordered.map(entryFor))
     doc.setPin(rowSlotKey(git.cursorRow()))
-    doc.reload()
   }
 
   const change = (key: string) => byKey.get(key) ?? null

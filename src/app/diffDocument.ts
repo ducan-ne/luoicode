@@ -45,6 +45,22 @@ const sameContent = (a: DiffContent, b: DiffContent) =>
 const bodyCost = (body: DiffSectionBody | null) =>
   body ? Math.max(1, body.lines) : 1
 
+function sameSection(a: DiffSection, b: DiffSection): boolean {
+  return (
+    a.adds === b.adds &&
+    a.badge === b.badge &&
+    a.body === b.body &&
+    a.dels === b.dels &&
+    a.folded === b.folded &&
+    a.note === b.note &&
+    a.oldRel === b.oldRel &&
+    a.rel === b.rel &&
+    a.stage === b.stage &&
+    a.status === b.status &&
+    a.viewed === b.viewed
+  )
+}
+
 export function createDiffDocument(
   load: DiffLoader,
   options: { maxLines?: number } = {}
@@ -194,10 +210,13 @@ export function createDiffDocument(
     })
   })
 
+  // Unchanged sections keep identity, so the page re-renders only the files a refresh changed.
+  let prevSections = new Map<string, DiffSection>()
   const sections = createMemo((): DiffSection[] => {
     const have = contents()
     let used = 0
-    return entries().map((entry) => {
+    const next = new Map<string, DiffSection>()
+    const list = entries().map((entry): DiffSection => {
       const content = have.get(entry.key)
       const body = content ? bodyOf(entry, content) : undefined
       const explicit = folds().get(entry.key)
@@ -231,6 +250,16 @@ export function createDiffDocument(
         viewed: entry.viewed ?? null,
       }
     })
+    for (let at = 0; at < list.length; at += 1) {
+      const section = list[at]!
+      const old = prevSections.get(section.key)
+      if (old && sameSection(old, section)) {
+        list[at] = old
+      }
+      next.set(section.key, list[at]!)
+    }
+    prevSections = next
+    return list
   })
 
   const meta = createMemo((): DiffMeta => {

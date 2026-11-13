@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 
+import { computeHighlights } from '../src/languages/highlight'
 import { painted } from './syntax'
 
 test('ts paints through pierre', async () => {
@@ -26,4 +27,25 @@ test('the rendered markdown view hides the delimiters pierre keeps in its tokens
   const frame = t.captureCharFrame()
   expect(frame).not.toContain('**bold**')
   expect(frame).not.toContain('`code`')
+})
+
+test('a highlight does not carry anything over from the one before it', () => {
+  // Each tab size is its own cache entry, so every call below tokenizes.
+  const tokens = (content: string, tabSize: number) => {
+    const parsed = computeHighlights(content, 'typescript', tabSize)
+    return typeof parsed === 'symbol'
+      ? []
+      : parsed.ordered
+          .filter((capture) => capture.group !== 'indent.guide')
+          .map(({ start, end, group }) => [start, end, group])
+  }
+  const short = 'const a = 1\n'
+  const long = `${'// a comment line\n'.repeat(40)}function f() {\n  return "s"\n}\n`
+  const first = tokens(short, 2)
+  const firstLong = tokens(long, 2)
+  expect(first.length).toBeGreaterThan(0)
+  tokens('', 3)
+  expect(tokens(short, 4)).toEqual(first)
+  expect(tokens(long, 5)).toEqual(firstLong)
+  expect(tokens(short, 6)).toEqual(first)
 })

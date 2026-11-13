@@ -519,40 +519,63 @@ const NO_THEME = { appearance: 'dark', name: 'druk', style: {} }
 // `packed24` records are `id << 24 | end`.
 const PACKED_ID = 2 ** 24
 
+// One per lexer: a new LiveTokenizer instantiates its own wasm, which a page of diffs did thousands of times.
+const tokenizers = new Map<string, LiveTokenizer>()
+
+function tokenizerWith(content: string, lexer: string): LiveTokenizer {
+  const live = tokenizers.get(lexer)
+  if (live) {
+    const last = live.lineCount - 1
+    try {
+      live.applyEdits([
+        {
+          newText: content,
+          range: {
+            end: { character: live.getLineLength(last), line: last },
+            start: { character: 0, line: 0 },
+          },
+        },
+      ])
+      return live
+    } catch {
+      live.dispose()
+    }
+  }
+  const fresh = new LiveTokenizer({
+    code: content,
+    lang: lexer,
+    theme: NO_THEME,
+  } as ConstructorParameters<typeof LiveTokenizer>[0])
+  tokenizers.set(lexer, fresh)
+  return fresh
+}
+
 function tokenize(
   content: string,
   lexer: string,
   starts: number[]
 ): RawHighlight[] {
-  const live = new LiveTokenizer({
-    code: content,
-    lang: lexer,
-    theme: NO_THEME,
-  } as ConstructorParameters<typeof LiveTokenizer>[0])
-  try {
-    live.flush()
-    const out: RawHighlight[] = []
-    for (let line = 0; line < live.lineCount; line += 1) {
-      const base = starts[line] ?? content.length
-      const { data, format } = live.getLineRecords(line)
-      const step = format === 'packed24' ? 1 : 2
-      let from = 0
-      for (let at = 0; at < data.length; at += step) {
-        const [end, id] =
-          format === 'packed24'
-            ? [data[at]! % PACKED_ID, Math.floor(data[at]! / PACKED_ID)]
-            : [data[at]!, data[at + 1]!]
-        const group = GROUPS[id]
-        if (group && end > from) {
-          out.push([base + from, base + end, group])
-        }
-        from = end
+  const live = tokenizerWith(content, lexer)
+  live.flush()
+  const out: RawHighlight[] = []
+  for (let line = 0; line < live.lineCount; line += 1) {
+    const base = starts[line] ?? content.length
+    const { data, format } = live.getLineRecords(line)
+    const step = format === 'packed24' ? 1 : 2
+    let from = 0
+    for (let at = 0; at < data.length; at += step) {
+      const [end, id] =
+        format === 'packed24'
+          ? [data[at]! % PACKED_ID, Math.floor(data[at]! / PACKED_ID)]
+          : [data[at]!, data[at + 1]!]
+      const group = GROUPS[id]
+      if (group && end > from) {
+        out.push([base + from, base + end, group])
       }
+      from = end
     }
-    return out
-  } finally {
-    live.dispose()
   }
+  return out
 }
 
 export function computeHighlights(

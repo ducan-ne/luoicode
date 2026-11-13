@@ -78,6 +78,54 @@ export const rowArea = (row: ChangeRow): ChangeArea | CommitGroup =>
 export const rowRel = (row: ChangeRow): string =>
   row.kind === 'file' ? row.change.rel : row.kind === 'dir' ? row.rel : ''
 
+export const rowKey = (row: ChangeRow): string =>
+  `${row.kind}\0${rowArea(row)}\0${rowRel(row)}\0${row.kind === 'commit' ? row.oid : ''}`
+
+export function sameRow(a: ChangeRow, b: ChangeRow): boolean {
+  if (a.depth !== b.depth || a.label !== b.label) {
+    return false
+  }
+  switch (b.kind) {
+    case 'file': {
+      return (
+        a.kind === 'file' &&
+        a.change.path === b.change.path &&
+        a.change.rel === b.change.rel &&
+        a.change.area === b.change.area &&
+        a.change.status === b.change.status
+      )
+    }
+    case 'dir': {
+      return (
+        a.kind === 'dir' &&
+        a.rel === b.rel &&
+        a.area === b.area &&
+        a.collapsed === b.collapsed &&
+        a.files === b.files
+      )
+    }
+    case 'section': {
+      return (
+        a.kind === 'section' &&
+        a.area === b.area &&
+        a.collapsed === b.collapsed &&
+        a.files === b.files
+      )
+    }
+    case 'commitSection': {
+      return (
+        a.kind === 'commitSection' &&
+        a.group === b.group &&
+        a.collapsed === b.collapsed &&
+        a.count === b.count
+      )
+    }
+    default: {
+      return a.kind === 'commit' && a.oid === b.oid && a.group === b.group
+    }
+  }
+}
+
 export function ancestorDirs(rel: string): string[] {
   const parts = rel.split('/')
   return parts.slice(0, -1).map((_, at) => parts.slice(0, at + 1).join('/'))
@@ -142,6 +190,7 @@ function rowsFor(
 
   const rows: (FileRow | DirRow)[] = []
   const emitted = new Map<string, { depth: number }>()
+  const index = folderIndex(changes)
 
   for (const change of changes) {
     const dirs = ancestorDirs(change.rel)
@@ -156,12 +205,12 @@ function rowsFor(
       if (seen) {
         depth = seen.depth + 1
       } else {
-        const folded = foldable(changes, dir)
+        const folded = foldable(index, dir)
         rows.push({
           area: change.area,
           collapsed: collapsed.has(foldKey(change.area, dir)),
           depth,
-          files: changes.filter((c) => c.rel.startsWith(`${dir}/`)).length,
+          files: index.files.get(dir) ?? 0,
           kind: 'dir',
           label: folded.slice(dir.lastIndexOf('/') + 1),
           rel: dir,
@@ -189,22 +238,45 @@ function rowsFor(
   return rows
 }
 
-function foldable(changes: readonly Change[], dir: string): string {
+interface FolderIndex {
+  // Files anywhere below each folder.
+  files: Map<string, number>
+  // Names directly inside each folder.
+  children: Map<string, Set<string>>
+  rels: Set<string>
+}
+
+function folderIndex(changes: readonly Change[]): FolderIndex {
+  const files = new Map<string, number>()
+  const children = new Map<string, Set<string>>()
+  const rels = new Set<string>()
+  for (const change of changes) {
+    rels.add(change.rel)
+    const parts = change.rel.split('/')
+    let dir = parts[0]!
+    for (let at = 1; at < parts.length; at += 1) {
+      files.set(dir, (files.get(dir) ?? 0) + 1)
+      const kids = children.get(dir) ?? new Set<string>()
+      kids.add(parts[at]!)
+      children.set(dir, kids)
+      dir = `${dir}/${parts[at]}`
+    }
+  }
+  return { children, files, rels }
+}
+
+function foldable(index: FolderIndex, dir: string): string {
   let at = dir
   for (;;) {
-    const base = at
-    const under = changes.filter((change) => change.rel.startsWith(`${base}/`))
-    const next = new Set(
-      under.map((change) => change.rel.slice(base.length + 1).split('/')[0]!)
-    )
-    if (next.size !== 1) {
-      return base
+    const next = index.children.get(at)
+    if (!next || next.size !== 1) {
+      return at
     }
-    const only = [...next][0]!
-    if (under.some((change) => change.rel === `${base}/${only}`)) {
-      return base
+    const only = `${at}/${[...next][0]!}`
+    if (index.rels.has(only)) {
+      return at
     }
-    at = `${base}/${only}`
+    at = only
   }
 }
 

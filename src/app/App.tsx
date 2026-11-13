@@ -83,7 +83,7 @@ import { createDocumentSymbols } from './documentSymbols'
 import { createEditorBridge } from './editor'
 import { createExtensionsPanel } from './extensionsPanel'
 import { createFileOps } from './fileOps'
-import { createGit, createGitOp, wireGitEffects } from './git'
+import { createGit, createGitOp, ignoredIn, wireGitEffects } from './git'
 import { createHoverPeek } from './hoverPeek'
 import { installKeyboard } from './keyboard'
 import { createLsp, wireLspEffects } from './lsp'
@@ -482,7 +482,7 @@ export function App(props: {
     onCleanup(() => restoreTerminalTitle())
   }
 
-  // `statusEntries` is the async fill `revision` only starts: without it the page rebuilds stale.
+  // `statusReads` is the async fill `revision` only starts: without it the page rebuilds stale.
   createEffect(
     on(
       () =>
@@ -490,7 +490,7 @@ export function App(props: {
           git.revision(),
           editor.reloadKey(),
           git.diffBase(),
-          git.statusEntries(),
+          git.statusReads(),
         ] as const,
       () => {
         actions.refreshChanges()
@@ -907,6 +907,43 @@ export function App(props: {
 
   onMount(() => onCleanup(watchNotes(review.reloadNotes)))
 
+  // A build writing to an ignored folder would otherwise re-read the tree, every buffer and git status per burst.
+  const touchesProject = async (paths: Set<string>) => {
+    const open = new Set([
+      ...workspace.tabs(),
+      ...Object.keys(workspace.buffers),
+    ])
+    const expanded = tree.expanded()
+    const listed = (path: string) => {
+      const dir = dirname(path)
+      return dir === rootDir || expanded.has(dir)
+    }
+    const unsure: string[] = []
+    for (const path of paths) {
+      if (
+        open.has(path) ||
+        (!settings.config.respectGitignore && listed(path))
+      ) {
+        return true
+      }
+      unsure.push(path)
+    }
+    const ignored = await ignoredIn(git.repos(), unsure)
+    return unsure.some((path) => !ignored.has(path))
+  }
+
+  const syncDisk = () => {
+    const warning = workspace.clashWarning(workspace.syncFromDisk())
+    if (warning) {
+      say(warning, 'warn')
+    } else if (
+      status.status().msg.startsWith(CLASH_CHANGED) ||
+      status.status().msg.startsWith(CLASH_DELETED)
+    ) {
+      say(READY)
+    }
+  }
+
   onMount(() =>
     onCleanup(
       watchTree(rootDir, (changed) => {
@@ -923,15 +960,15 @@ export function App(props: {
         if (!changed.tree) {
           return
         }
-        const warning = workspace.clashWarning(workspace.syncFromDisk())
-        if (warning) {
-          say(warning, 'warn')
-        } else if (
-          status.status().msg.startsWith(CLASH_CHANGED) ||
-          status.status().msg.startsWith(CLASH_DELETED)
-        ) {
-          say(READY)
+        if (changed.paths === null) {
+          return syncDisk()
         }
+        const { paths } = changed
+        void (async () => {
+          if (await touchesProject(paths)) {
+            syncDisk()
+          }
+        })()
       })
     )
   )

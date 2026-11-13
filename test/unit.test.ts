@@ -52,12 +52,28 @@ describe('files', () => {
     expect(() => readFile(join(dir, 'bin'))).toThrow('binary file')
   })
 
+  test('a change names the file it touched', async () => {
+    const dir = tempDir('druk-paths-')
+    const seen: Changed[] = []
+    const stop = watchTree(dir, (changed) => seen.push(changed))
+    try {
+      writeFileSync(join(dir, 'a.ts'), 'const a = 1\n')
+      expect(
+        await waitFor(() =>
+          seen.some((changed) => changed.paths?.has(join(dir, 'a.ts')))
+        )
+      ).toBe(true)
+    } finally {
+      stop()
+    }
+  })
+
   test('an install is reported as a dependency change, and a source edit is not', async () => {
     const dir = tempDir('druk-deps-')
     const seen: Changed[] = []
     const stop = watchTree(dir, (changed) => seen.push(changed))
     try {
-      const settled = (want: Changed) =>
+      const settled = (want: Omit<Changed, 'paths'>) =>
         waitFor(() => {
           const last = seen.at(-1)
           return (

@@ -995,10 +995,11 @@ export function DiffPage(props: DiffPageProps) {
                 // Last known values, not Show's accessors: a fold or a removal lands before the
                 // Show tears its children down, and Solid throws on a stale read in between.
                 let lastSection: DiffSection | undefined
-                const current = () => {
+                // A memo: a refresh makes a new `byKey`, and only this file's own change may rebuild it.
+                const current = createMemo(() => {
                   lastSection = byKey().get(key) ?? lastSection
                   return lastSection!
-                }
+                })
                 let lastBody: DiffSectionBody | undefined
                 const body = () => {
                   lastBody = current().body ?? lastBody

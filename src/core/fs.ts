@@ -30,6 +30,8 @@ export interface Changed {
   tree: boolean
   git: boolean
   deps: boolean
+  // Absolute paths under the root; null when an event named no file.
+  paths: Set<string> | null
 }
 
 // A recursive watch reports a directory it cannot add (ENOSPC) as an `error`, thrown at the process
@@ -53,16 +55,29 @@ export function watchTree(
   onChange: (changed: Changed) => void
 ): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null
-  const empty = (): Changed => ({ deps: false, git: false, tree: false })
+  const empty = (): Changed => ({
+    deps: false,
+    git: false,
+    paths: new Set(),
+    tree: false,
+  })
   let pending = empty()
 
-  const schedule = (...kinds: (keyof Changed)[]) => {
+  type Kind = 'tree' | 'git' | 'deps'
+  const schedule = (kinds: Kind[], name?: string) => {
     if (kinds.length === 0) {
       return
       // a filtered-out event, not a quiet one
     }
     for (const kind of kinds) {
       pending[kind] = true
+    }
+    if (kinds.includes('tree')) {
+      if (name === undefined) {
+        pending.paths = null
+      } else {
+        pending.paths?.add(join(root, name))
+      }
     }
     if (timer) {
       clearTimeout(timer)
@@ -79,11 +94,12 @@ export function watchTree(
   const watch = (
     path: string,
     options: fs.WatchOptions,
-    classify: (name: string | undefined) => (keyof Changed)[]
+    classify: (name: string | undefined) => Kind[]
   ) => {
-    const watcher = watchPath(path, options, (_event, filename) =>
-      schedule(...classify(filename?.toString()))
-    )
+    const watcher = watchPath(path, options, (_event, filename) => {
+      const name = filename?.toString()
+      schedule(classify(name), name)
+    })
     if (watcher) {
       watchers.push(watcher)
     }
@@ -99,7 +115,7 @@ export function watchTree(
     return DEPENDENCIES.test(name) ? ['tree', 'deps'] : ['tree']
   })
 
-  const stopGit = watchGitRefs(root, () => schedule('git'))
+  const stopGit = watchGitRefs(root, () => schedule(['git']))
 
   return () => {
     if (timer) {

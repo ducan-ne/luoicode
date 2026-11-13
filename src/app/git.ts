@@ -14,8 +14,15 @@ import {
   changeRows,
   commitRows,
   foldKey,
+  rowKey,
+  sameRow,
 } from '../core/changeTree'
-import type { Change, CommitGroup, UpstreamCommit } from '../core/changeTree'
+import type {
+  Change,
+  ChangeRow,
+  CommitGroup,
+  UpstreamCommit,
+} from '../core/changeTree'
 import type { Config } from '../core/config'
 import {
   combinedStatus,
@@ -63,7 +70,14 @@ export function createGit(
   const [revision, setRevision] = createSignal(0)
   const [statusEntries, setStatusEntries] = createSignal<
     Map<string, StatusEntry>
-  >(new Map())
+  >(new Map(), { equals: sameEntries })
+  // Counts reads, not changes: a modified file edited again keeps equal entries but a new diff.
+  const [statusReads, setStatusReads] = createSignal(0)
+  const statusRead = (entries: Map<string, StatusEntry>) =>
+    batch(() => {
+      setStatusEntries(entries)
+      setStatusReads((n) => n + 1)
+    })
   const gitStatus = createMemo(
     () =>
       new Map(
@@ -134,12 +148,30 @@ export function createGit(
     outgoing: UpstreamCommit[]
   }>({ incoming: [], outgoing: [] })
 
-  const rows = createMemo(() => [
-    ...changeRows(changes(), panelView(), collapsed(), staging()),
-    ...(staging()
-      ? commitRows(syncCommits().incoming, syncCommits().outgoing, collapsed())
-      : []),
-  ])
+  // Unchanged rows keep identity: `<For>` keys rows by object and rebuilds otherwise.
+  let prevRows = new Map<string, ChangeRow>()
+  const rows = createMemo(() => {
+    const fresh = [
+      ...changeRows(changes(), panelView(), collapsed(), staging()),
+      ...(staging()
+        ? commitRows(
+            syncCommits().incoming,
+            syncCommits().outgoing,
+            collapsed()
+          )
+        : []),
+    ]
+    const next = new Map<string, ChangeRow>()
+    const kept = fresh.map((row) => {
+      const key = rowKey(row)
+      const old = prevRows.get(key)
+      const row2 = old && sameRow(old, row) ? old : row
+      next.set(key, row2)
+      return row2
+    })
+    prevRows = next
+    return kept
+  })
 
   // The stored index outlives a shrinking list, so a raw `rows()[gitCursor()]` can miss the last row.
   const cursorRow = () => {
@@ -289,11 +321,12 @@ export function createGit(
     setGitLines,
     setMessageEditing,
     setRepos,
-    setStatusEntries,
     setSyncCommits,
     setUpstream,
     staging,
     statusEntries,
+    statusRead,
+    statusReads,
     syncCommits,
     toggleCollapsed,
     typeMessage,
@@ -461,7 +494,29 @@ export function runCommit(
 
 const SCAN_INTERVAL = 5000
 
-async function ignoredIn(
+function sameEntries(
+  a: Map<string, StatusEntry>,
+  b: Map<string, StatusEntry>
+): boolean {
+  if (a.size !== b.size) {
+    return false
+  }
+  for (const [path, entry] of a) {
+    const other = b.get(path)
+    if (
+      !other ||
+      other.staged !== entry.staged ||
+      other.unstaged !== entry.unstaged ||
+      other.conflicted !== entry.conflicted ||
+      other.source !== entry.source
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+export async function ignoredIn(
   repos: string[],
   paths: string[]
 ): Promise<Set<string>> {
@@ -609,7 +664,7 @@ export function wireGitEffects(deps: {
         }
       }
       batch(() => {
-        git.setStatusEntries(merged)
+        git.statusRead(merged)
         git.setBranch(branch)
       })
     })()
