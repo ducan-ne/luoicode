@@ -9,6 +9,8 @@ import { fixture, launch, press, settle, toggleSidebar } from './helpers'
 import type { Harness } from './helpers'
 import { tempDir } from './temp'
 
+const save = (t: Harness) => press(t, (i) => i.pressKey('s', { ctrl: true }))
+
 const PROJECT = {
   'one.ts': 'const one = 1\n',
   'src/deep.ts': 'const deep = 3\n',
@@ -109,11 +111,47 @@ describe('druk <file>', () => {
     expect(frame).toContain('deep.ts')
     expect(frame).not.toContain('one.ts')
   })
+
+  test('accepts a not-created file and creates it after save', async () => {
+    const dir = fixture(PROJECT)
+    const newFile = join(dir, 'brand-new.ts')
+    expect(existsSync(newFile)).toBe(false)
+
+    const t = await openOne(newFile)
+    await settle(t)
+    expect(tabBar(t)).toContain('brand-new.ts')
+    expect(existsSync(newFile)).toBe(false)
+
+    await press(t, (i) => i.typeText('const created = true\n'))
+    await save(t)
+    await settle(t)
+
+    expect(existsSync(newFile)).toBe(true)
+    expect(readFileSync(newFile, 'utf-8')).toBe('const created = true\n')
+  })
+
+  test('creates parent directories recursively when saving a not-created file', async () => {
+    const dir = fixture(PROJECT)
+    const nestedFile = join(dir, 'a/b/c/nested.txt')
+    expect(existsSync(nestedFile)).toBe(false)
+
+    const t = await openOne(nestedFile)
+    await settle(t)
+    expect(tabBar(t)).toContain('nested.txt')
+    expect(existsSync(nestedFile)).toBe(false)
+
+    await press(t, (i) => i.typeText('nested content\n'))
+    await save(t)
+    await settle(t)
+
+    expect(existsSync(nestedFile)).toBe(true)
+    expect(readFileSync(nestedFile, 'utf-8')).toBe('nested content\n')
+  })
 })
 
 function run(args: string[]) {
   const home = tempDir('druk-home-')
-  const proc = Bun.spawnSync(['bun', 'src/index.tsx', ...args], {
+  const proc = Bun.spawnSync([process.execPath, 'src/index.tsx', ...args], {
     cwd: process.cwd(),
     env: { ...process.env, XDG_CONFIG_HOME: home },
     stdin: 'ignore',
@@ -127,14 +165,13 @@ function run(args: string[]) {
 describe('the CLI itself', () => {
   // From the repo root: without `bunfig.toml`'s preload the Solid JSX transform never happens.
 
-  test('a missing path is reported, and nothing is created', () => {
+  test('an explicit missing directory is reported', () => {
     const dir = fixture(PROJECT)
-    const missing = join(dir, 'nope.ts')
+    const missing = join(dir, 'no/such/dir/')
     const { code, stderr } = run([missing])
 
     expect(code).toBe(1)
     expect(stderr).toContain(`no such file or directory: ${missing}`)
-    expect(existsSync(missing)).toBe(false)
   })
 })
 
@@ -179,10 +216,21 @@ describe('resolveTarget', () => {
     })
   })
 
-  test('a path that is not there is refused rather than guessed at', () => {
+  test('a not-yet-created file path is accepted as a new file target', () => {
     const dir = fixture(PROJECT)
-    expect(resolveTarget('nope.ts', dir)).toBeNull()
-    expect(resolveTarget(join(dir, 'no/such/dir'), '/')).toBeNull()
+    expect(resolveTarget('nope.ts', dir)).toEqual({
+      col: null,
+      line: null,
+      openFile: join(dir, 'nope.ts'),
+      rootDir: dir,
+    })
+    expect(resolveTarget('/tmp/email1.txt', '/')).toEqual({
+      col: null,
+      line: null,
+      openFile: '/tmp/email1.txt',
+      rootDir: '/tmp',
+    })
+    expect(resolveTarget(join(dir, 'no/such/dir/'), '/')).toBeNull()
   })
 
   test('file.ts:42 opens the file at that line, 0-based', () => {
@@ -199,7 +247,18 @@ describe('resolveTarget', () => {
       line: 41,
     })
     expect(resolveTarget('two.ts:42:0', dir)?.col).toBe(0)
-    expect(resolveTarget('nope.ts:42', dir)).toBeNull()
+    expect(resolveTarget('nope.ts:42', dir)).toEqual({
+      col: null,
+      line: 41,
+      openFile: join(dir, 'nope.ts'),
+      rootDir: dir,
+    })
+    expect(resolveTarget('nope.ts:42:7', dir)).toMatchObject({
+      col: 6,
+      line: 41,
+      openFile: join(dir, 'nope.ts'),
+      rootDir: dir,
+    })
   })
 
   test('a real file literally named with a colon wins over the line reading', () => {

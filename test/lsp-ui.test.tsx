@@ -500,6 +500,8 @@ test('the restart command spawns the servers again and re-opens the documents', 
 test('installing dependencies restarts the servers by itself', async () => {
   const dir = fixture({ 'a.ts': 'const a = 1\n' })
   const marker = join(dir, 'spawn-marker')
+  // In a repository, so the whole tree is watched and not just the loose file's folder.
+  mkdirSync(join(dir, '.git'))
   const t = await launch(
     dir,
     servedBy(process.execPath, MARKER, marker),

@@ -169,6 +169,8 @@ the text — the problem track, the change track and the scrollbar — are drawn
 whether or not they have anything in them, since a pane that narrows by one
 re-wraps every line the reader is looking at, and a language server publishing
 its first diagnostic is not a thing the reader did),
+keyboard selection with Shift+←/→ (character), Ctrl+Shift+←/→ and Opt+Shift+←/→ (word),
+Shift+Home/End (visual line), and Ctrl+Shift+Home/End or Ctrl+Shift+↑/↓ (buffer),
 selecting a word by double-click and a line by triple-click — and every selection
 is on the clipboard the moment it is made, the status bar saying what was taken:
 a drag when the mouse comes up (`copyOnSelect` in `src/ui/selection.ts`, off the
@@ -1046,6 +1048,7 @@ bun run start ./some/dir # run from source against a directory
 bun run build            # compile a binary for this machine into dist/<target>/
 ./dist/*/druk .          # run what you just built (bin/druk.js finds it too)
 bun run build linux-x64  # …or for a named target, if its native package is installed
+bun run install:local    # build for this machine and put it in $DRUK_INSTALL_DIR (~/.local/bin)
 bun run release          # package dist/ for npm + release archives (--publish to ship)
 bun run formula          # Homebrew formula for those archives, into dist/release/druk.rb
 bun run packages         # .deb/.rpm from the linux binaries, into dist/release/ (needs nfpm)
@@ -1059,6 +1062,11 @@ bun run check            # check-types + lint + format + test — the one to run
 `test` in one, so running them separately only costs turns and invites a change called
 done on three of the four. A single test file (`bun test test/foo.tsx`) while iterating is
 fine — `bun run check` is still what says the change is finished.
+
+**Always ship to local after changes.** After verifying changes with `bun run check`, always run
+`bun run install:local` (or `bun run ship:local` from `package.json`). This compiles the binary and
+installs it into `$DRUK_INSTALL_DIR` (`~/.local/bin/druk`) so the local host environment is
+immediately up to date.
 
 Each file runs in its own process, so nothing may depend on state shared between files.
 `test/setup.ts` is preloaded to give every process its own `XDG_CONFIG_HOME`; without it

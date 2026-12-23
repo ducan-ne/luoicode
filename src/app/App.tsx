@@ -16,12 +16,13 @@ import { watchAppearance } from '../core/appearance'
 import type { LaunchMode } from '../core/cli'
 import { loadProjectConfig, resolveConfig } from '../core/config'
 import type { Config } from '../core/config'
-import { watchGitRefs, watchTree } from '../core/fs'
+import { watchGitRefs, watchPath, watchTree } from '../core/fs'
 import { isImagePath } from '../core/image'
 import { hasPathAt } from '../core/imports'
 import { isLargeText, isReadOnlyText } from '../core/largeFile'
 import { isMarkdownPath } from '../core/markdown'
 import { reportProgress } from '../core/progress'
+import { enclosingRepo } from '../core/repos'
 import { watchNotes } from '../core/review'
 import { isSvgPath } from '../core/svg'
 import {
@@ -150,6 +151,7 @@ export function App(props: {
   const side = props.pane ?? null
   const viewId = side?.id ?? 'main'
   const single = side ? null : (props.openFile ?? null)
+  const standaloneFile = single !== null && enclosingRepo(rootDir) === null
 
   const restored = side
     ? paneWorkspace(props.openFile ?? null)
@@ -196,7 +198,13 @@ export function App(props: {
   const anyPrompts = routedPrompts(projectBuffers, promptState)
   const lsp =
     props.shared?.lsp ??
-    createLsp({ prompts: anyPrompts, rootDir, settings, status: anyStatus })
+    createLsp({
+      prompts: anyPrompts,
+      rootDir,
+      settings,
+      singleFile: standaloneFile,
+      status: anyStatus,
+    })
   const market =
     props.shared?.market ??
     createMarket({
@@ -437,6 +445,7 @@ export function App(props: {
     editor,
     git,
     rootDir,
+    singleFile: standaloneFile,
     tree,
     workspace,
   })
@@ -944,7 +953,23 @@ export function App(props: {
     }
   }
 
-  onMount(() =>
+  createEffect(() => {
+    if (standaloneFile && !panes.sidebar()) {
+      let timer: ReturnType<typeof setTimeout> | null = null
+      const watcher = watchPath(rootDir, { recursive: false }, () => {
+        if (timer) {
+          clearTimeout(timer)
+        }
+        timer = setTimeout(syncDisk, 80)
+      })
+      onCleanup(() => {
+        if (timer) {
+          clearTimeout(timer)
+        }
+        watcher?.close()
+      })
+      return
+    }
     onCleanup(
       watchTree(rootDir, (changed) => {
         if (changed.git) {
@@ -971,7 +996,7 @@ export function App(props: {
         })()
       })
     )
-  )
+  })
 
   return (
     <box

@@ -3,6 +3,7 @@ import type { ChildProcess } from 'node:child_process'
 import { relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { isBroadRoot } from '../core/fs'
 import type { LocationMethod } from './locations'
 import type {
   CallHierarchyItem,
@@ -44,6 +45,7 @@ interface LspClientOptions {
   id: string
   command: string[]
   rootDir: string
+  singleFile?: boolean
   onDiagnostics: (uri: string, diagnostics: Diagnostic[]) => void
   // At most once, never for `dispose()`; `missing` = the command is not installed.
   onFail: (reason: string, missing: boolean) => void
@@ -274,7 +276,10 @@ export function spawnLspClient(options: LspClientOptions) {
   }, INITIALIZE_TIMEOUT_MS)
   initTimeout.unref?.()
 
-  const rootUri = pathToFileURL(options.rootDir).href
+  const rootUri =
+    options.singleFile || isBroadRoot(options.rootDir)
+      ? null
+      : pathToFileURL(options.rootDir).href
   const initialize = async () => {
     try {
       const result = await request('initialize', {
@@ -325,7 +330,9 @@ export function spawnLspClient(options: LspClientOptions) {
         initializationOptions: options.initializationOptions,
         processId: process.pid,
         rootUri,
-        workspaceFolders: [{ name: 'workspace', uri: rootUri }],
+        workspaceFolders: rootUri
+          ? [{ name: 'workspace', uri: rootUri }]
+          : null,
       })
       if (state !== 'starting') {
         return

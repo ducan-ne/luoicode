@@ -37,6 +37,8 @@
     "start": "bun run src/index.tsx",
     "dev": "bun run --watch src/index.tsx",
     "build": "bun build.ts",
+    "install:local": "bun scripts/install-local.ts",
+    "ship:local": "bun scripts/install-local.ts",
     "release": "bun scripts/release.ts",
     "formula": "bun scripts/formula.ts",
     "packages": "bun scripts/packages.ts",

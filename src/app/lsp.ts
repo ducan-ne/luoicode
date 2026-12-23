@@ -63,8 +63,9 @@ export function createLsp(deps: {
   settings: Settings
   status: Status
   prompts: PromptSlot
+  singleFile?: boolean
 }) {
-  const { rootDir, settings, status, prompts } = deps
+  const { rootDir, settings, status, prompts, singleFile } = deps
 
   const [problems, setProblems] = createStore<Record<string, Problem[]>>({})
   // Per sender: merging in place would let whichever server published last wipe the other's marks.
@@ -302,6 +303,7 @@ export function createLsp(deps: {
       onRefreshDiagnostics: () => refreshPulls?.(resolved.id),
       rootDir,
       settings: resolved.settings,
+      singleFile,
     })
     spawned = client
     clients.set(resolved.id, client)

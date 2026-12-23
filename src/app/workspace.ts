@@ -72,6 +72,16 @@ const unreadableReason = (e: unknown) =>
     : (e as Error).message
 
 const loadBuffer = (path: string): FileBuffer => {
+  if (!exists(path)) {
+    return {
+      content: '',
+      dirty: false,
+      encoding: DEFAULT_ENCODING,
+      isNew: true,
+      mtime: 0,
+      saved: '',
+    }
+  }
   const { text, encoding } = readTextFile(path)
   return {
     content: text,
@@ -135,7 +145,7 @@ export function restoreWorkspace(
   const saved = loadSession(rootDir)
   const buffers: Record<string, FileBuffer> = {}
   for (const path of saved.tabs) {
-    if (isImagePath(path)) {
+    if (isImagePath(path) || !exists(path)) {
       continue
     }
     try {
@@ -733,6 +743,7 @@ export function createWorkspace(deps: {
     const final = config.trimOnSave ? trimTrailing(content) : content
     // Written back as read: a CRLF tree or a BOM must not become a whole-file diff.
     const encoding = buffers[path]?.encoding ?? DEFAULT_ENCODING
+    const wasNew = buffers[path]?.isNew
     const err = writeFile(path, final, encoding)
     if (err) {
       say(`Save failed: ${err}`, 'error')
@@ -741,6 +752,7 @@ export function createWorkspace(deps: {
     setBuffers(path, {
       content: final,
       dirty: false,
+      isNew: false,
       mtime: mtimeOf(path),
       saved: final,
     })
@@ -765,6 +777,9 @@ export function createWorkspace(deps: {
       editor.pushEdit(final)
     }
     git.bump()
+    if (wasNew) {
+      tree.refreshTree()
+    }
     if (!opts?.quiet) {
       say(`Saved ${basename(path)}`)
     }
@@ -781,7 +796,7 @@ export function createWorkspace(deps: {
       return false
     }
     if (!exists(path)) {
-      return true
+      return !buffer.isNew
     }
     try {
       return readTextFile(path).text !== buffer.content
@@ -799,6 +814,9 @@ export function createWorkspace(deps: {
       return true
     }
     if (!exists(path)) {
+      if (buffer.isNew) {
+        return true
+      }
       setConflict({ deleted: true, disk: '', encoding: buffer.encoding, path })
       return false
     }
@@ -1017,7 +1035,7 @@ export function createWorkspace(deps: {
 
   const autoSave = (path: string): 'saved' | 'skipped' | 'failed' => {
     const buffer = buffers[path]!
-    if (mtimeOf(path) !== buffer.mtime) {
+    if (mtimeOf(path) !== buffer.mtime && !(buffer.isNew && !exists(path))) {
       return 'skipped'
     }
     return writeBuffer(path, buffer.content) ? 'saved' : 'failed'
@@ -1112,12 +1130,18 @@ export function createWorkspace(deps: {
     for (const path of Object.keys(buffers)) {
       const buffer = buffers[path]!
       if (!exists(path)) {
+        if (buffer.isNew) {
+          continue
+        }
         if (buffer.dirty) {
           deleted.push(basename(path))
         } else {
           vanished.push(path)
         }
         continue
+      }
+      if (buffer.isNew) {
+        setBuffers(path, 'isNew', false)
       }
       let fresh: FileBuffer
       try {

@@ -17,6 +17,7 @@ export interface FileBuffer {
   dirty: boolean
   mtime: number
   encoding: TextEncoding
+  isNew?: boolean
 }
 
 export interface DiskSync {

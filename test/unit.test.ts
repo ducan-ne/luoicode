@@ -1,11 +1,19 @@
 import { describe, expect, test } from 'bun:test'
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { homedir } from 'node:os'
+import { join, parse } from 'node:path'
 
 import { buildCommands } from '../src/app/commands'
 import type { CommandActions } from '../src/app/commands'
-import { readFile, watchPath, watchTree, writeAtomic } from '../src/core/fs'
+import {
+  isBroadRoot,
+  readFile,
+  watchPath,
+  watchTree,
+  writeAtomic,
+} from '../src/core/fs'
 import type { Changed } from '../src/core/fs'
+import { discoverRepos } from '../src/core/repos'
 import { searchProject, searchText } from '../src/core/search'
 import { isNewer } from '../src/core/update'
 import { hoverText } from '../src/lsp/hover'
@@ -221,4 +229,12 @@ test('a hover reads in all three shapes the protocol offers', () => {
   ).toBe('const beta: number\n\nCounts them.')
   expect(hoverText(null)).toBe('')
   expect(hoverText({ contents: { kind: 'markdown', value: '' } })).toBe('')
+})
+
+test('broad roots are not scanned for nested repositories', () => {
+  const fsRoot = parse(process.cwd()).root
+  expect(isBroadRoot(homedir())).toBe(true)
+  expect(isBroadRoot(fsRoot)).toBe(true)
+  expect(isBroadRoot(tempDir('druk-narrow-'))).toBe(false)
+  expect(discoverRepos(fsRoot)).toEqual([])
 })

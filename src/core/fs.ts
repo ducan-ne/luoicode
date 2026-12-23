@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 
 import { errorMessage } from './errors'
@@ -32,6 +33,12 @@ export interface Changed {
   deps: boolean
   // Absolute paths under the root; null when an event named no file.
   paths: Set<string> | null
+}
+
+// Home and filesystem roots hold unrelated caches, libraries, and checkouts.
+export function isBroadRoot(dir: string): boolean {
+  const resolved = resolve(dir)
+  return resolved === resolve(homedir()) || dirname(resolved) === resolved
 }
 
 // A recursive watch reports a directory it cannot add (ENOSPC) as an `error`, thrown at the process
@@ -105,7 +112,7 @@ export function watchTree(
     }
   }
 
-  watch(root, { recursive: true }, (name) => {
+  watch(root, { recursive: !isBroadRoot(root) }, (name) => {
     if (!name) {
       return ['tree']
     }

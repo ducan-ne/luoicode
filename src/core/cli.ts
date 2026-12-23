@@ -58,7 +58,16 @@ export function resolveTarget(
   const at = /^(.+?):(\d+)(?::(\d+))?$/u.exec(arg ?? '')
   if (at) {
     const file = resolve(cwd, at[1]!)
-    if (exists(file) && !isDirectory(file)) {
+    if (exists(file)) {
+      if (!isDirectory(file)) {
+        return {
+          col: at[3] ? Math.max(0, Number(at[3]) - 1) : null,
+          line: Math.max(0, Number(at[2]) - 1),
+          openFile: file,
+          rootDir: dirname(file),
+        }
+      }
+    } else if (!at[1]!.endsWith('/') && !at[1]!.endsWith('\\')) {
       return {
         col: at[3] ? Math.max(0, Number(at[3]) - 1) : null,
         line: Math.max(0, Number(at[2]) - 1),
@@ -66,6 +75,20 @@ export function resolveTarget(
         rootDir: dirname(file),
       }
     }
+    return null
   }
+
+  if (arg !== undefined) {
+    if (arg.endsWith('/') || arg.endsWith('\\')) {
+      return null
+    }
+    return {
+      col: null,
+      line: null,
+      openFile: target,
+      rootDir: dirname(target),
+    }
+  }
+
   return null
 }

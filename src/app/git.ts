@@ -536,8 +536,9 @@ export function wireGitEffects(deps: {
   editor: EditorBridge
   workspace: Workspace
   config: Config
+  singleFile?: boolean
 }) {
-  const { rootDir, git, tree, editor, workspace, config } = deps
+  const { rootDir, git, tree, editor, workspace, config, singleFile } = deps
 
   // Once per burst, and the body must read its inputs itself: what `on` handed it is stale by then.
   const deferred = (query: () => void) => {
@@ -628,6 +629,9 @@ export function wireGitEffects(deps: {
   let scannedAt = 0
   let scannedDepth = -1
   const currentRepos = (depth: number) => {
+    if (singleFile) {
+      return []
+    }
     const now = Date.now()
     if (depth === scannedDepth && now - scannedAt < SCAN_INTERVAL) {
       return scanned

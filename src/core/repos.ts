@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 
-import { listDir } from './fs'
+import { isBroadRoot, listDir } from './fs'
 
 export const DEFAULT_SCAN_DEPTH = 3
 
@@ -48,6 +48,9 @@ export function discoverRepos(
 ): string[] {
   if (enclosingRepo(root)) {
     return [root]
+  }
+  if (isBroadRoot(root)) {
+    return []
   }
   const found: string[] = []
   let read = 0

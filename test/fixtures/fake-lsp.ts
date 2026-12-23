@@ -418,6 +418,11 @@ process.stdin.on(
       const params = message.params as {
         textDocument: { uri: string; text: string }
       }
+      // A loose file is served with no root: answer as if its folder were one.
+      rootUri ||= params.textDocument.uri.slice(
+        0,
+        params.textDocument.uri.lastIndexOf('/')
+      )
       documents.set(params.textDocument.uri, params.textDocument.text)
       publish(params.textDocument.uri, params.textDocument.text)
     } else if (message.method === 'textDocument/didChange') {

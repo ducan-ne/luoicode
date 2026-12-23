@@ -2758,7 +2758,7 @@ export function EditorPane(props: EditorPaneProps) {
     }
 
     // The textarea reads Ctrl+A as line-start; claimed first so it means select-all.
-    if (key.ctrl && key.name === 'a') {
+    if (key.ctrl && !secondary(key) && key.name === 'a') {
       key.preventDefault()
       editor.selectAll()
       applyWindow(true)
