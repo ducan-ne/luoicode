@@ -1,5 +1,8 @@
 import { createSignal } from 'solid-js'
 
+import nerdIcons from '../../extensions/nerd-icons/extension.json'
+import { parseManifest } from '../extensions/manifest'
+
 export interface IconEntry {
   // One cell wide: a wider glyph shifts every name in the tree.
   glyph: string
@@ -90,7 +93,10 @@ const unicode: IconTheme = {
   views: {},
 }
 
-const BUILTIN_ICON_THEMES: IconTheme[] = [unicode]
+// The default, so it cannot wait for an install from the market.
+const nerd = parseManifest(nerdIcons, 'nerd-icons').extension!.icons
+
+const BUILTIN_ICON_THEMES: IconTheme[] = [unicode, ...nerd]
 
 const registry: Record<string, IconTheme> = Object.fromEntries(
   BUILTIN_ICON_THEMES.map((theme) => [theme.id, theme])

@@ -154,17 +154,19 @@ network: there is no forge to configure and no token to set.
 list. Changes apply immediately and persist. Or edit `~/.config/luoicode/config.json`, which a
 project can override in `<project>/.luoicode/settings.json`.
 
+Formatting on save is on, running `oxfmt` over TypeScript, JavaScript, JSON, CSS and Markdown.
+
 | Setting | Default | |
 | --- | --- | --- |
-| `theme` | `"dark"` | `dark` and `light` ship with luoicode; ayu, catppuccin, dracula, everforest, gruvbox, kanagawa, nord, one-dark, rosé pine, solarized, tokyo night and more are one install away in the [market](#extensions) |
-| `transparent` | `false` | leave the editor, tab strip and sidebar unpainted, for a translucent terminal |
-| `iconTheme` | `"none"` | file icons: `unicode`, or a set from the market — `nerd-icons` needs a patched font |
+| `theme` | `"light"` | `dark` and `light` ship with luoicode; ayu, catppuccin, dracula, everforest, gruvbox, kanagawa, nord, one-dark, rosé pine, solarized, tokyo night and more are one install away in the [market](#extensions) |
+| `transparent` | `true` | leave the editor, tab strip and sidebar unpainted, for a translucent terminal |
+| `iconTheme` | `"nerd"` | file icons: `nerd` (needs a patched Nerd Font), `unicode`, `none`, or a set from the market |
 | `tabSize` | `2` | 1–16 |
-| `cursorStyle` | `"block"` | `block`, `line` or `underline` (vim mode overrides it) |
+| `cursorStyle` | `"line"` | `block`, `line` or `underline` (vim mode overrides it) |
 | `wrap` | `true` | `false` keeps each line on one row |
 | `scrollPastEnd` | `true` | scroll on past the last line |
 | `vim` | `false` | normal / insert / visual modes, `hjkl w b 0 $ gg G`, `f t F T`, counts, `i a o`, `x dd dw cw`, `v` + `d y c`, `yy p P`, `u` / `Ctrl+R` |
-| `sidebarWidth` | `"auto"` | a quarter of the window, or pin 15–80 columns |
+| `sidebarWidth` | `27` | a quarter of the window, or pin 15–80 columns |
 | `sidebarPosition` | `"left"` | which side the sidebar sits on |
 | `trimOnSave` | `false` | strip trailing spaces, end the file with one newline |
 | `autoSaveOnBlur` | `true` | save unsaved tabs on tab switch or window blur |

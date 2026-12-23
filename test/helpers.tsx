@@ -62,15 +62,26 @@ export async function launch(
           ...DEFAULTS,
           // A row of chrome would shift every frame assertion; the breadcrumb tests opt in.
           breadcrumbs: false,
+          // The shipped defaults are one person's taste; frame assertions read a plain editor.
+          cursorStyle: 'block',
+          diffView: 'auto',
           extensionUpdates: false,
+          formatOnSave: false,
+          formatters: {},
+          iconTheme: 'none',
           lsp: false,
           lspAutoInstall: false,
           outline: false,
+          sidebarWidth: 'auto',
           // A glide spans frames; a test asserting where a wheel landed opts back in.
           smoothScrolling: false,
           // Messages, the branch and the counts are read off the bar.
           statusBar: true,
+          tabIcons: false,
+          theme: 'dark',
           themeSync: false,
+          tooltips: true,
+          transparent: false,
           ...config,
           ...(config.lspServers && {
             lspServers: { ...onlyNamed(), ...config.lspServers },

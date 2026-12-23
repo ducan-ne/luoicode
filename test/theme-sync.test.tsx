@@ -25,8 +25,8 @@ afterEach(() => {
   Reflect.deleteProperty(process.env, APPEARANCE_ENV)
 })
 
-test('the light and dark slots default to the GitHub pair, sync on', () => {
-  expect(DEFAULTS.themeSync).toBe(true)
+test('the light and dark slots default to the GitHub pair, sync off', () => {
+  expect(DEFAULTS.themeSync).toBe(false)
   expect(DEFAULTS.themeLight).toBe('light')
   expect(DEFAULTS.themeDark).toBe('dark')
 })

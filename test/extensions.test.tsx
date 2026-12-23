@@ -476,8 +476,8 @@ test('every icon glyph luoicode ships is one cell wide', () => {
   }
 })
 
-test('the default config draws no icons at all', () => {
-  expect(DEFAULTS.iconTheme).toBe('none')
+test('the default icon set is built in, and none draws nothing', () => {
+  expect(isIconThemeName(DEFAULTS.iconTheme)).toBe(true)
   expect(iconFor('none', { isDir: false, name: 'a.ts' })).toBeNull()
 })
 
