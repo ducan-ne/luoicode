@@ -14,13 +14,6 @@ const TARGETS = {
   'windows-x64-baseline': 'bun-windows-x64-baseline',
 } as const
 
-declare module 'bun' {
-  // bun-types does not declare it yet; a Bun without AOT ignores the key and builds as before.
-  interface CompileBuildOptions {
-    aot?: boolean
-  }
-}
-
 export type TargetName = keyof typeof TARGETS
 
 export function hostTarget(): TargetName {
@@ -47,8 +40,7 @@ export async function buildTarget(
   const outfile = `${outdir}/${binaryName(target)}`
   const result = await Bun.build({
     compile: {
-      // An AOT build (bun 1.4.4-canary) can freeze in layout before the first frame.
-      aot: false,
+      aot: true,
       // druk opens inside other people's projects, whose bunfig.toml `preload` would kill startup.
       autoloadBunfig: false,
       autoloadDotenv: false,
