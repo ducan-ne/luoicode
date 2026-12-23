@@ -7,7 +7,7 @@ language servers — keyboard and mouse.
 
 ## Install
 
-macOS (Apple silicon, Intel), Linux (x64, arm64; glibc) and Windows (x64). One executable,
+macOS (Apple silicon), Linux (x64, arm64; glibc) and Windows (x64). One executable,
 no Node or Bun needed.
 
 ```bash

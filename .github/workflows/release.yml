@@ -15,7 +15,6 @@ jobs:
       matrix:
         os:
           - macos-latest
-          - macos-15-intel
           - ubuntu-latest
           - ubuntu-24.04-arm
           - windows-latest
@@ -58,7 +57,6 @@ jobs:
       matrix:
         os:
           - macos-latest
-          - macos-15-intel
           - ubuntu-latest
           - ubuntu-24.04-arm
           - windows-latest
