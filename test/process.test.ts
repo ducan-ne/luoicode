@@ -24,7 +24,7 @@ test('output past the cap kills the process and says so', async () => {
 })
 
 test('a program that is not there reports itself as missing', async () => {
-  const result = await run('druk-no-such-binary', [], { timeout: 1000 })
+  const result = await run('luoicode-no-such-binary', [], { timeout: 1000 })
   expect(notInstalled(result)).toBe(true)
   expect(result.timedOut).toBe(false)
 })

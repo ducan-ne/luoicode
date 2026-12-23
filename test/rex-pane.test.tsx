@@ -31,8 +31,8 @@ afterEach(() => {
   }
 })
 
-test('druk pane relays its terminal to the process that owns the view', async () => {
-  const socket = join(tempDir('druk-pane-'), 'pane.sock')
+test('luoicode pane relays its terminal to the process that owns the view', async () => {
+  const socket = join(tempDir('luoicode-pane-'), 'pane.sock')
   const panes: PaneConnection[] = []
   let typed = ''
   const server = listenPanes(socket, (pane) => {
@@ -72,7 +72,7 @@ function enterRex() {
   return rex
 }
 
-// Plays the `druk pane` process for the nth split druk asked Rex for.
+// Plays the `luoicode pane` process for the nth split luoicode asked Rex for.
 async function connectSplit(rex: ReturnType<typeof fakeRex>, nth = 0) {
   await waitFor(
     () =>
@@ -152,7 +152,7 @@ test('Open file to the side draws the file in a Rex split and edits the same buf
   rex.stop()
 }, 30_000)
 
-test('a side pane is a whole druk: Ctrl+P opens another file there, and a split from it lands beside it', async () => {
+test('a side pane is a whole luoicode: Ctrl+P opens another file there, and a split from it lands beside it', async () => {
   const rex = enterRex()
   const dir = fixture({
     'a.ts': 'const alpha = 1\n',
@@ -190,5 +190,5 @@ test('outside Rex, Ctrl+\\ says what it needs instead of doing nothing', async (
   const dir = fixture({ 'a.ts': 'const alpha = 1\n' })
   const t = await launch(dir, {}, {}, { openFile: join(dir, 'a.ts') })
   await press(t, (input) => input.pressKey('\\', { ctrl: true }))
-  await untilFrame(t, 'needs druk to run inside Rex')
+  await untilFrame(t, 'needs luoicode to run inside Rex')
 })

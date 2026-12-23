@@ -2,7 +2,7 @@ import { spawn, spawnSync } from 'node:child_process'
 
 export type Appearance = 'dark' | 'light'
 
-export const APPEARANCE_ENV = 'DRUK_OS_APPEARANCE'
+export const APPEARANCE_ENV = 'LUOICODE_OS_APPEARANCE'
 
 interface Probe {
   command: string

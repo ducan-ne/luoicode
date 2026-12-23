@@ -47,17 +47,17 @@ const frame = (t: Harness) => t.captureCharFrame()
 
 test('the tab strip switches the sidebar between its two views', async () => {
   const t = await launch(repo())
-  expect(frame(t)).toContain('DRUK-')
+  expect(frame(t)).toContain('LUOICODE-')
 
   await t.mockMouse.click(GIT_X, TABS_ROW)
   await settle(t)
   const panel = frame(t)
   expect(panel).toContain('▾ Changes')
-  expect(panel).not.toContain('DRUK-')
+  expect(panel).not.toContain('LUOICODE-')
 
   await t.mockMouse.click(FILES_X, TABS_ROW)
   await settle(t)
-  expect(frame(t)).toContain('DRUK-')
+  expect(frame(t)).toContain('LUOICODE-')
 })
 
 test('the view on screen is the filled button, and the fill follows the click', async () => {

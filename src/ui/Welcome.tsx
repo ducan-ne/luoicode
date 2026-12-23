@@ -42,7 +42,7 @@ export function Welcome(props: WelcomeProps) {
         <text
           fg={ui.accent}
           bg={ui.bg}
-          content={`druk v${props.version}`}
+          content={`luoicode v${props.version}`}
           attributes={TextAttributes.BOLD}
         />
         <text

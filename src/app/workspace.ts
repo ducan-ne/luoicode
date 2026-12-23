@@ -49,7 +49,7 @@ export type PageKind =
   | 'pullRequest'
 
 // A scheme no path can carry is what keeps page ids apart from file paths.
-const PAGE_PREFIX = 'druk://'
+const PAGE_PREFIX = 'luoicode://'
 
 const pageId = (kind: PageKind) => `${PAGE_PREFIX}${kind}`
 
@@ -68,7 +68,7 @@ export const PAGE_TITLES: Record<PageKind, string> = {
 
 const unreadableReason = (e: unknown) =>
   e instanceof BinaryFileError
-    ? 'It is binary, or uses an encoding druk cannot read.'
+    ? 'It is binary, or uses an encoding luoicode cannot read.'
     : (e as Error).message
 
 const loadBuffer = (path: string): FileBuffer => {
@@ -176,7 +176,7 @@ type RestoredWorkspace = ReturnType<typeof restoreWorkspace>
 export function createWorkspace(deps: {
   rootDir: string
   single: string | null
-  // Saves no session: `druk diffs` must not overwrite the folder's layout.
+  // Saves no session: `luoicode diffs` must not overwrite the folder's layout.
   transient?: boolean
   restored: RestoredWorkspace
   settings: Settings
@@ -1383,7 +1383,7 @@ export function createWorkspace(deps: {
     on(
       () => [tabs(), activePath(), tree.expanded(), panes.sidebar()] as const,
       ([openTabs, active, folders, showTree]) => {
-        // `druk one.ts` must not save a one-tab layout over the folder's session.
+        // `luoicode one.ts` must not save a one-tab layout over the folder's session.
         if (single || transient) {
           return
         }

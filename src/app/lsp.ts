@@ -18,6 +18,7 @@ import {
   availablePackageManagers,
   installServer,
   installedCommand,
+  shippedCommand,
   removeServer,
   SERVER_ROOT,
 } from '../lsp/install'
@@ -144,7 +145,7 @@ export function createLsp(deps: {
       try {
         path = fileURLToPath(uri)
       } catch {
-        // a scheme druk never opened; nothing to attach it to
+        // a scheme luoicode never opened; nothing to attach it to
         return
       }
       const senders = bySource.get(path) ?? new Map<string, Problem[]>()
@@ -247,7 +248,7 @@ export function createLsp(deps: {
     if (known !== undefined) {
       return known
     }
-    // Project copy first (only it serves a TS 7.x project), then druk's, then PATH; one server per id.
+    // Project copy first (only it serves a TS 7.x project), then luoicode's, then PATH; one server per id.
     const project = projectCommand(
       resolved.id,
       resolved.command,
@@ -255,7 +256,8 @@ export function createLsp(deps: {
       dirname(path)
     )
     const fetched = project ? null : installedCommand(resolved.command)
-    const command = project ?? fetched ?? resolved.command
+    const command =
+      project ?? fetched ?? shippedCommand(resolved.command) ?? resolved.command
     setServers(resolved.id, {
       command,
       docs: [],
@@ -373,7 +375,7 @@ export function createLsp(deps: {
   const uninstall = async (id: string): Promise<void> => {
     const spec = serverSpecs().find((server) => server.id === id)
     if (!spec?.install) {
-      status.say(`${id}: druk did not install it`, 'warn')
+      status.say(`${id}: luoicode did not install it`, 'warn')
       return
     }
     const name = spec.command[0] ?? id
@@ -405,7 +407,7 @@ export function createLsp(deps: {
     }
   }
 
-  // druk registers no watched files, so nothing else tells a server its `node_modules` moved.
+  // luoicode registers no watched files, so nothing else tells a server its `node_modules` moved.
   const restart = () => {
     const running = clients.size > 0
     dispose()

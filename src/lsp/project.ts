@@ -51,6 +51,16 @@ const NATIVE_TYPESCRIPT = 7
 // The Go compiler before 7.0: a separate package whose `tsgo` speaks the same `--lsp`.
 const NATIVE_PREVIEW = '@typescript/native-preview'
 
+// The Rust port of the TypeScript 7 server. It beats every other one, whatever the project pins.
+function tsrs(rootDir: string, from: string): string[] | null {
+  const local = candidates(rootDir, from)
+    .map((dir) => binIn(dir, 'tsrs'))
+    .find((path) => path !== null)
+  // `Bun.which` reads the environment of startup unless handed the current PATH.
+  const path = local ?? Bun.which('tsrs', { PATH: process.env.PATH ?? '' })
+  return path ? [path, '--lsp', '--stdio'] : null
+}
+
 function nativeTypescript(dir: string): string[] | null {
   const major = typescriptMajor(dir)
   // On 5 or 6 `tsc` has no `--lsp` at all.
@@ -78,6 +88,14 @@ export function projectCommand(
   const [executable, ...args] = command
   if (!executable) {
     return null
+  }
+  // Over the default server only: a command the user configured is theirs.
+  const preferred =
+    id === 'typescript' && executable === 'typescript-language-server'
+      ? tsrs(rootDir, from)
+      : null
+  if (preferred) {
+    return preferred
   }
   for (const dir of candidates(rootDir, from)) {
     if (id === 'typescript') {

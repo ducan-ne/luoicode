@@ -14,20 +14,25 @@ import {
 
 const realFetch = globalThis.fetch
 
-const REGISTRY = 'registry.npmjs.org'
+const REGISTRY = 'github.com/ducan-ne/luoicode/releases'
+
+const release = (version: string) =>
+  Response.redirect(
+    `https://github.com/ducan-ne/luoicode/releases/tag/v${version}`
+  )
 
 function recordFetches(): string[] {
   const urls: string[] = []
   globalThis.fetch = ((input: Parameters<typeof fetch>[0]) => {
     urls.push(String(input))
-    return Promise.resolve(Response.json({ version: '99.0.0' }))
+    return Promise.resolve(release('99.0.0'))
   }) as unknown as typeof fetch
   return urls
 }
 
 function mockRegistry(version: string) {
   globalThis.fetch = (() =>
-    Promise.resolve(Response.json({ version }))) as unknown as typeof fetch
+    Promise.resolve(release(version))) as unknown as typeof fetch
 }
 
 afterEach(() => {
@@ -47,7 +52,7 @@ describe('update banner', () => {
     const frame = t.captureCharFrame()
     expect(frame).toContain('Update available')
     expect(frame).toContain('99.0.0')
-    expect(frame).toContain('druk update')
+    expect(frame).toContain('luoicode upgrade')
   })
 
   test('Enter dismisses the banner', async () => {
@@ -80,7 +85,7 @@ describe('update banner', () => {
     let called = false
     globalThis.fetch = (() => {
       called = true
-      return Promise.resolve(Response.json({ version: '99.0.0' }))
+      return Promise.resolve(release('99.0.0'))
     }) as unknown as typeof fetch
     const t = await launch(fixture({ 'a.ts': 'const a = 1\n' }))
     await settle(t, 20)
@@ -124,7 +129,7 @@ describe('update banner', () => {
   })
 
   test('checkUpdates off leaves the extension market check alone', async () => {
-    rmSync(join(process.env.XDG_CACHE_HOME!, 'druk', 'market.json'), {
+    rmSync(join(process.env.XDG_CACHE_HOME!, 'luoicode', 'market.json'), {
       force: true,
     })
     const urls = recordFetches()

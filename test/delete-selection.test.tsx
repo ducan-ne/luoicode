@@ -69,7 +69,7 @@ describe('deleting from the tree', () => {
 
     expect(selectedRow(t)).toBe('')
     await press(t, (input) => input.pressArrow('down'))
-    expect(t.captureCharFrame()).toContain('DRUK-')
+    expect(t.captureCharFrame()).toContain('LUOICODE-')
   })
 
   test('deleting an expanded folder lands after everything it held', async () => {

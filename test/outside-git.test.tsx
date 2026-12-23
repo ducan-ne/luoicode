@@ -11,7 +11,7 @@ import { initRepo } from './repo'
 import { tempDir } from './temp'
 
 function repo() {
-  const dir = tempDir('druk-outside-')
+  const dir = tempDir('luoicode-outside-')
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir })
   initRepo(dir)
   writeFileSync(join(dir, 'a.ts'), 'const a = 1\n')

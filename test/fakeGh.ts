@@ -18,7 +18,7 @@ export interface FakeState {
   refuse: boolean
 }
 
-// Answers the three calls druk makes, off a JSON file the test can read back.
+// Answers the three calls luoicode makes, off a JSON file the test can read back.
 const SCRIPT = (state: string) => `#!${process.execPath}
 const { readFileSync, writeFileSync } = require('node:fs')
 const state = JSON.parse(readFileSync(${JSON.stringify(state)}, 'utf8'))
@@ -62,7 +62,7 @@ process.exit(2)
 `
 
 export function fakeGh(initial: Omit<FakeState, 'log' | 'refuse'>) {
-  const dir = tempDir('druk-gh-')
+  const dir = tempDir('luoicode-gh-')
   const state = join(dir, 'state.json')
   const bin = join(dir, 'gh')
   const write = (next: FakeState) => writeFileSync(state, JSON.stringify(next))

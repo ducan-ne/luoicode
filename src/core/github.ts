@@ -52,7 +52,7 @@ const viewedMutation = (name: string) => `mutation($id: ID!, $path: String!) {
 }`
 
 // Tests point this at a script; nothing else should.
-const ghBin = () => process.env.DRUK_GH || 'gh'
+const ghBin = () => process.env.LUOICODE_GH || 'gh'
 
 const fail = (detail: string): GhResult<never> => ({ detail, ok: false })
 
@@ -76,7 +76,7 @@ export function explainGh(stderr: string): string {
 async function gh(cwd: string, args: string[]): Promise<GhResult<string>> {
   const result = await run(ghBin(), args, {
     cwd,
-    // gh asks on the terminal druk owns otherwise, and the TUI hangs behind it.
+    // gh asks on the terminal luoicode owns otherwise, and the TUI hangs behind it.
     env: {
       ...process.env,
       GH_NO_UPDATE_NOTIFIER: '1',

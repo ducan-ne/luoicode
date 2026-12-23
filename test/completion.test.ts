@@ -50,8 +50,8 @@ describe('extendsWord', () => {
 
   test('a scope change or a retreat invalidates it', () => {
     expect(extendsWord('d.snakeCase.', 2, 12)).toBe(false)
-    expect(extendsWord('druk(', 4, 5)).toBe(false)
-    expect(extendsWord('druk', 4, 2)).toBe(false)
+    expect(extendsWord('demo(', 4, 5)).toBe(false)
+    expect(extendsWord('demo', 4, 2)).toBe(false)
     expect(extendsWord('ab', 1, 4)).toBe(false)
   })
 })
@@ -209,24 +209,24 @@ describe('applyCompletion', () => {
 
   test('applies additionalTextEdits and keeps the cursor on the primary insert', () => {
     const got = applyCompletion(
-      'const y = druk\n',
+      'const y = demo\n',
       { character: 14, line: 0 },
       10,
       {
         additionalTextEdits: [
           {
-            newText: 'import { drukImported } from "druk"\n',
+            newText: 'import { demoImported } from "demo"\n',
             range: {
               end: { character: 0, line: 0 },
               start: { character: 0, line: 0 },
             },
           },
         ],
-        label: 'drukImported',
+        label: 'demoImported',
       }
     )
     expect(got.content).toBe(
-      'import { drukImported } from "druk"\nconst y = drukImported\n'
+      'import { demoImported } from "demo"\nconst y = demoImported\n'
     )
     expect(got.cursor).toEqual({ character: 22, line: 1 })
   })
@@ -385,14 +385,14 @@ describe('layoutMenu', () => {
   test('the origin only fills a row the panel would have drawn blank', () => {
     const spare = layoutMenu(
       many,
-      { ...info, source: 'druk/alpha' },
+      { ...info, source: 'demo/alpha' },
       roomy,
       true
     )
-    expect(spare.origin).toBe('druk/alpha')
+    expect(spare.origin).toBe('demo/alpha')
     const full = layoutMenu(
       many,
-      { ...info, documentation: 'doc. '.repeat(200), source: 'druk/alpha' },
+      { ...info, documentation: 'doc. '.repeat(200), source: 'demo/alpha' },
       roomy,
       true
     )

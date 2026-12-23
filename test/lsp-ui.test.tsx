@@ -161,7 +161,7 @@ test('the completion menu takes the rows the card would cover', async () => {
 
   await untilFrame(t, 'is never enough to read one', LSP_WAIT)
   await press(t, (input) => input.pressKey(' ', { ctrl: true }))
-  await untilFrame(t, 'drukAlpha', LSP_WAIT)
+  await untilFrame(t, 'demoAlpha', LSP_WAIT)
   // The menu is narrower than the card, so an overlap leaves the card's tail on screen.
   expect(t.captureCharFrame()).not.toContain('is never enough to read one')
 
@@ -282,12 +282,12 @@ test('a missing server with an npm package offers to install it', async () => {
   await untilFrame(t, 'npm i -g vscode-langservers-extracted')
 }, 30_000)
 
-test('a missing server druk cannot install just says so', async () => {
+test('a missing server luoicode cannot install just says so', async () => {
   const dir = fixture({ 'a.ts': 'const a = 1\n' })
   // Wide enough for the whole sentence: the status bar truncates at 80 columns.
   const t = await launch(
     dir,
-    servedBy('druk-no-such-language-server'),
+    servedBy('luoicode-no-such-language-server'),
     { width: 110 },
     { openFile: join(dir, 'a.ts') }
   )

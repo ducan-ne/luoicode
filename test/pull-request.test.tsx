@@ -11,9 +11,9 @@ import { git, originWithClones } from './repo'
 
 const REPO_URL = 'https://github.com/acme/widgets'
 
-const NO_GH = process.env.DRUK_GH
+const NO_GH = process.env.LUOICODE_GH
 afterEach(() => {
-  process.env.DRUK_GH = NO_GH
+  process.env.LUOICODE_GH = NO_GH
 })
 
 const rev = (dir: string, ref: string) =>
@@ -22,7 +22,7 @@ const rev = (dir: string, ref: string) =>
 // `origin` is named by its GitHub URL and rewritten to a local bare repository, so a fetch
 // the page makes goes through the same remote lookup it would against github.com.
 function prRepo() {
-  const { clone, origin } = originWithClones('druk-pr-')
+  const { clone, origin } = originWithClones('luoicode-pr-')
   const dir = clone('mine')
   git(dir, 'config', `url.${origin}.insteadOf`, `${REPO_URL}.git`)
   git(dir, 'remote', 'set-url', 'origin', `${REPO_URL}.git`)
@@ -66,7 +66,7 @@ async function openPr(t: Harness) {
 test('the branch’s pull request opens as a diff page with GitHub’s viewed marks', async () => {
   const { dir } = prRepo()
   const gh = fakeGh({ files: files('VIEWED'), pr: pr(dir) })
-  process.env.DRUK_GH = gh.bin
+  process.env.LUOICODE_GH = gh.bin
 
   const t = await launch(dir, {}, { height: 30, width: 120 })
   await openPr(t)
@@ -87,7 +87,7 @@ test('the branch’s pull request opens as a diff page with GitHub’s viewed ma
 test('Space marks the selected file viewed on GitHub and folds it', async () => {
   const { dir } = prRepo()
   const gh = fakeGh({ files: files(), pr: pr(dir) })
-  process.env.DRUK_GH = gh.bin
+  process.env.LUOICODE_GH = gh.bin
 
   const t = await launch(dir, {}, { height: 30, width: 120 })
   await openPr(t)
@@ -111,7 +111,7 @@ test('a mark GitHub refuses goes back, and says why', async () => {
   const { dir } = prRepo()
   const gh = fakeGh({ files: files(), pr: pr(dir) })
   gh.update({ refuse: true })
-  process.env.DRUK_GH = gh.bin
+  process.env.LUOICODE_GH = gh.bin
 
   const t = await launch(dir, {}, { height: 30, width: 120 })
   await openPr(t)
@@ -137,7 +137,7 @@ test('a head commit that is not here yet is fetched from the remote', async () =
     files: [{ additions: 1, deletions: 1, path: 'b.ts', viewed: 'UNVIEWED' }],
     pr: pr(dir, head),
   })
-  process.env.DRUK_GH = gh.bin
+  process.env.LUOICODE_GH = gh.bin
 
   const t = await launch(dir, {}, { height: 30, width: 120 })
   await openPr(t)
@@ -148,7 +148,7 @@ test('a head commit that is not here yet is fetched from the remote', async () =
 test('a branch with no pull request says so instead of opening a page', async () => {
   const { dir } = prRepo()
   const gh = fakeGh({ files: [], pr: null })
-  process.env.DRUK_GH = gh.bin
+  process.env.LUOICODE_GH = gh.bin
 
   const t = await launch(dir)
   await runCommand(t, 'Open pull request for this branch')

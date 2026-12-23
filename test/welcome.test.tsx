@@ -9,7 +9,7 @@ describe('welcome screen', () => {
     const t = await launch(dir)
     const frame = t.captureCharFrame()
 
-    expect(frame).toContain('druk')
+    expect(frame).toContain('luoicode')
     expect(frame).toContain(dir.split('/').at(-1)!)
     for (const [key, label] of welcomeKeys().slice(0, 3)) {
       expect(frame).toContain(key)
@@ -25,7 +25,7 @@ describe('welcome screen', () => {
     )
     const frame = t.captureCharFrame()
 
-    expect(frame).toContain('druk')
+    expect(frame).toContain('luoicode')
     expect(frame).not.toContain(welcomeKeys().at(-1)![1])
   })
 

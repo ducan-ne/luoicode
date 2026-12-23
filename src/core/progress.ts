@@ -3,7 +3,7 @@ export type ProgressState =
   | { kind: 'indeterminate' }
   | { kind: 'percent'; value: number }
 
-export const PROGRESS_ENV = 'DRUK_PROGRESS'
+export const PROGRESS_ENV = 'LUOICODE_PROGRESS'
 
 const BEL = '\u0007'
 

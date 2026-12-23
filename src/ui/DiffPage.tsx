@@ -436,7 +436,7 @@ export function DiffPage(props: DiffPageProps) {
     }
   }
 
-  // Set while druk moves the page itself, so the scroll listener can tell a reveal from the reader.
+  // Set while luoicode moves the page itself, so the scroll listener can tell a reveal from the reader.
   let steering = false
   const steer = (host: ScrollBoxRenderable, top: number) => {
     steering = true

@@ -116,14 +116,14 @@ const normalizeDefinition = (result: unknown) =>
   normalizeLocations(result)[0] ?? null
 
 describe('a definition reply', () => {
-  const uri = 'file:///tmp/druk/def.ts'
+  const uri = 'file:///tmp/luoicode/def.ts'
   const range = {
     end: { character: 9, line: 3 },
     start: { character: 5, line: 3 },
   }
 
   test('every shape the spec allows becomes one target', () => {
-    const target = { col: 5, line: 3, path: '/tmp/druk/def.ts' }
+    const target = { col: 5, line: 3, path: '/tmp/luoicode/def.ts' }
     expect(normalizeDefinition({ range, uri })).toEqual(target)
     expect(normalizeDefinition([{ range, uri }])).toEqual(target)
     expect(
@@ -146,7 +146,7 @@ describe('a definition reply', () => {
           targetUri: uri,
         },
       ])
-    ).toEqual({ col: 5, line: 3, path: '/tmp/druk/def.ts' })
+    ).toEqual({ col: 5, line: 3, path: '/tmp/luoicode/def.ts' })
   })
 
   test('nothing, an empty answer, and a scheme that is not a file', () => {
@@ -166,12 +166,12 @@ describe('a definition reply', () => {
     expect(
       normalizeLocations([
         { range, uri },
-        { range: other, uri: 'file:///tmp/druk/use.ts' },
+        { range: other, uri: 'file:///tmp/luoicode/use.ts' },
         { range: other, uri: 'jdt://contents/rt.jar' },
       ])
     ).toEqual([
-      { col: 5, line: 3, path: '/tmp/druk/def.ts' },
-      { col: 2, line: 8, path: '/tmp/druk/use.ts' },
+      { col: 5, line: 3, path: '/tmp/luoicode/def.ts' },
+      { col: 2, line: 8, path: '/tmp/luoicode/use.ts' },
     ])
   })
 })

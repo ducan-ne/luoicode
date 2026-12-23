@@ -26,7 +26,7 @@ ships them (see AGENTS.md § "Keep this file current").
 
 ### Language intelligence
 Definition, references, implementation, type definition, document and workspace symbols,
-the calls of a symbol, completion, diagnostics and format-on-save all ship. What the protocol still offers and druk
+the calls of a symbol, completion, diagnostics and format-on-save all ship. What the protocol still offers and luoicode
 does not ask for:
 
 | Item | Effort |
@@ -74,14 +74,14 @@ Registers, operators, text objects and `Ctrl-d/u` are in.
 ### Product
 | Item | Effort |
 | --- | --- |
-| JSON Schema for `config.json` and `.druk/settings.json` | M |
+| JSON Schema for `config.json` and `.luoicode/settings.json` | M |
 | Windows terminal matrix in CI | M |
 | Perf budgets in CI (startup, first frame, a large-file open) | M |
 | Telemetry: none, deliberately, and documented as such | — |
 
-## 2b. Rex-native druk, in layers
+## 2b. Rex-native luoicode, in layers
 
-The goal is neorex's arrangement (github.com/alexrlocke/neorex) for druk: one druk process
+The goal is neorex's arrangement (github.com/alexrlocke/neorex) for luoicode: one luoicode process
 behind every Rex pane it opens, so an editor split, the palette and the pickers are real
 Rex panes and floating layers sharing buffers, undo and language servers. Rex is driven
 through its control API — JSON over a WebSocket on the Unix socket `REX_SERVER` names,
@@ -89,10 +89,10 @@ protocol `rex.control.v1`; `rex api list` / `rex api describe <method>` are the 
 
 | Layer | What | State |
 | --- | --- | --- |
-| 0 | `src/rex/` client (`connectRex`, its own WebSocket framing — Bun's client ignores `unix`) and `createRexSession` (`src/app/rex.ts`): focus leaving druk's block is a blur for auto-save | done |
-| 1 | Pane transport: `druk pane <socket> <id>` relays its raw tty to the main process (`src/rex/paneClient.ts`, `paneServer.ts`), which gives each pane a renderer whose `NativeSession` shares the main one's Context, so the one syntax style serves both | done |
+| 0 | `src/rex/` client (`connectRex`, its own WebSocket framing — Bun's client ignores `unix`) and `createRexSession` (`src/app/rex.ts`): focus leaving luoicode's block is a blur for auto-save | done |
+| 1 | Pane transport: `luoicode pane <socket> <id>` relays its raw tty to the main process (`src/rex/paneClient.ts`, `paneServer.ts`), which gives each pane a renderer whose `NativeSession` shares the main one's Context, so the one syntax style serves both | done |
 | 2 | "Open file to the side" (`Ctrl+\\`) as a Rex split; a pane closed in Rex or with Ctrl+Q closes its view and its block; "Open terminal below" | done |
-| 3 | The side pane as a whole druk: `<App shared pane/>` over the shared buffer store, config stores, language servers and market, with its own tabs, tree, git panel and overlays | done |
+| 3 | The side pane as a whole luoicode: `<App shared pane/>` over the shared buffer store, config stores, language servers and market, with its own tabs, tree, git panel and overlays | done |
 | 4 | Palette and pickers in a Rex floating layer (`session.new_layer`), closed with `session.close_layer` | not started |
 | 5 | Shared undo across views (the textarea's history is per renderable), and light/dark from Rex's mode 2031 | not started |
 
@@ -102,7 +102,7 @@ so no controller had to move out of `<App/>` — the project-wide ones are hande
 
 ## 3. Not now
 
-- Interactive rebase, mergetool, a full git client. druk is git-lite on purpose.
+- Interactive rebase, mergetool, a full git client. luoicode is git-lite on purpose.
 - Replacing Neovim. Vim mode is a power option, not the product.
 - A plugin API that runs code. Extensions are JSON manifests, which is what lets the
   compiled binary need no loader.

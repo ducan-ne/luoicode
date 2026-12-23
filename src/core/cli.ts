@@ -3,17 +3,17 @@ import { dirname, resolve } from 'node:path'
 import { exists, isDirectory } from './fs'
 import { currentVersion } from './update'
 
-export const HELP = `druk — terminal code editor
+export const HELP = `luoicode — terminal code editor
 
-Usage: druk [path]
-       druk diffs [path]
-       druk git [path]
-       druk update
+Usage: luoicode [path]
+       luoicode diffs [path]
+       luoicode git [path]
+       luoicode upgrade
 
   path            file or directory to open (default: the current directory)
   diffs           open on the uncommitted changes, sidebar hidden
   git             open on the source-control panel, no tabs restored
-  update          upgrade druk itself, however it was installed
+  upgrade         upgrade luoicode to the latest GitHub release
 
 Options:
   -h, --help      show this help

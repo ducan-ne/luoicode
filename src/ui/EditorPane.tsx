@@ -427,7 +427,7 @@ const movesCaret = (key: KeyEvent): boolean => {
 }
 
 // The character a key types, or null: backspace arrives as a one-character sequence too.
-const READ_ONLY = 'Read-only: this file is too large to edit in druk'
+const READ_ONLY = 'Read-only: this file is too large to edit in luoicode'
 
 const typedChar = (key: KeyEvent): string | null => {
   const typed = key.sequence
@@ -1732,7 +1732,7 @@ export function EditorPane(props: EditorPaneProps) {
         : problem.deprecated
           ? 'deprecated'
           : problem.severity
-      overlay(row, line, text, start, end, `druk.problem.${group}`, 100)
+      overlay(row, line, text, start, end, `luoicode.problem.${group}`, 100)
     }
     for (const problem of starting ?? []) {
       // A zero-width span still marks something visible.
@@ -3081,7 +3081,7 @@ export function EditorPane(props: EditorPaneProps) {
     )
   )
 
-  // Not deferred (`druk file.ts:42` sets the target first); the microtask lets a switch land.
+  // Not deferred (`luoicode file.ts:42` sets the target first); the microtask lets a switch land.
   createEffect(
     on(
       () => props.goto?.key,

@@ -12,7 +12,7 @@ import { tempDir } from './temp'
 const OVER_THE_CEILING = 6000
 
 function wideDir(count: number) {
-  const dir = tempDir('druk-scale-tree-')
+  const dir = tempDir('luoicode-scale-tree-')
   mkdirSync(join(dir, 'many'))
   for (let i = 0; i < count; i += 1) {
     writeFileSync(join(dir, 'many', `f${i}.ts`), 'x\n')
@@ -55,7 +55,7 @@ describe('the file tree', () => {
 describe('git output size', () => {
   test('a status listing past the default pipe buffer is not read as "no changes"', () => {
     // spawnSync truncates at 1 MB with ENOBUFS, which core/git.ts reads as empty output.
-    const dir = tempDir('druk-scale-status-')
+    const dir = tempDir('luoicode-scale-status-')
     initRepo(dir)
     const name = (i: number) =>
       `f${String(i).padStart(6, '0')}-${'n'.repeat(100)}.ts`

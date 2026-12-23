@@ -1,5 +1,11 @@
-import { describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -16,6 +22,7 @@ import {
   availablePackageManagers,
   installServer,
   installedCommand,
+  shippedCommand,
   removeServer,
 } from '../src/lsp/install'
 import { projectCommand, typescriptMajor } from '../src/lsp/project'
@@ -122,22 +129,22 @@ describe('protocol mapping', () => {
 
   test('the span styles are registered for every severity', () => {
     for (const severity of ['error', 'warning', 'info', 'hint']) {
-      expect(styleIdForGroup(`druk.problem.${severity}`)).not.toBeNull()
+      expect(styleIdForGroup(`luoicode.problem.${severity}`)).not.toBeNull()
     }
-    expect(styleIdForGroup('druk.problem.unnecessary')).not.toBeNull()
+    expect(styleIdForGroup('luoicode.problem.unnecessary')).not.toBeNull()
     expect(styleIdForGroup(DEPRECATED_GROUP)).not.toBeNull()
   })
 
   test('a severity tint over a token is its own style, not the bare tint', () => {
     const keyword = styleIdForGroup('keyword')
-    const tint = styleIdForGroup('druk.problem.error')
+    const tint = styleIdForGroup('luoicode.problem.error')
     expect(keyword).not.toBeNull()
-    const combined = styleIdOver('druk.problem.error', keyword)
+    const combined = styleIdOver('luoicode.problem.error', keyword)
     expect(combined).not.toBeNull()
     expect(combined).not.toBe(tint)
     expect(combined).not.toBe(keyword)
-    expect(styleIdOver('druk.problem.error', keyword)).toBe(combined)
-    expect(styleIdOver('druk.problem.error', null)).toBe(tint)
+    expect(styleIdOver('luoicode.problem.error', keyword)).toBe(combined)
+    expect(styleIdOver('luoicode.problem.error', null)).toBe(tint)
   })
 
   test('the Unnecessary tag is recognised, and other tags are not', () => {
@@ -219,7 +226,7 @@ describe('protocol mapping', () => {
 })
 
 const fake = (name: string) => {
-  const dir = join(tempDir('druk-fake-pkg-'), name)
+  const dir = join(tempDir('luoicode-fake-pkg-'), name)
   mkdirSync(dir, { recursive: true })
   writeFileSync(
     join(dir, 'package.json'),
@@ -230,8 +237,17 @@ const fake = (name: string) => {
 }
 
 describe('installed servers', () => {
-  test('a command is rewritten only when druk installed that binary', () => {
-    const root = tempDir('druk-lsp-root-')
+  test('a shipped server answers for its command, and only for one it carries', () => {
+    const root = tempDir('luoicode-shipped-')
+    writeFileSync(join(root, 'vscode-json-language-server'), '')
+    expect(
+      shippedCommand(['vscode-json-language-server', '--stdio'], root)
+    ).toEqual([join(root, 'vscode-json-language-server'), '--stdio'])
+    expect(shippedCommand(['rust-analyzer'], root)).toBeNull()
+  })
+
+  test('a command is rewritten only when luoicode installed that binary', () => {
+    const root = tempDir('luoicode-lsp-root-')
     const command = ['pyright-langserver', '--stdio']
     expect(installedCommand(command, root)).toBeNull()
 
@@ -244,25 +260,25 @@ describe('installed servers', () => {
     ])
   })
 
-  test('a server druk never installed is refused rather than half-removed', async () => {
-    const root = tempDir('druk-lsp-root-')
+  test('a server luoicode never installed is refused rather than half-removed', async () => {
+    const root = tempDir('luoicode-lsp-root-')
     expect(
       await removeServer(
         { command: 'brew install zls', kind: 'manual' },
         'zls',
         root
       )
-    ).toBe('druk did not install it')
+    ).toBe('luoicode did not install it')
   })
 
   test('an install creates the manager working directory', async () => {
-    const root = join(tempDir('druk-lsp-root-'), 'lsp')
+    const root = join(tempDir('luoicode-lsp-root-'), 'lsp')
     const path = process.env.PATH
     process.env.PATH = ''
     try {
-      expect(await installServer(['druk-no-such-package'], root, 'bun')).toBe(
-        'bun is not installed, or not on PATH'
-      )
+      expect(
+        await installServer(['luoicode-no-such-package'], root, 'bun')
+      ).toBe('bun is not installed, or not on PATH')
       expect(existsSync(root)).toBe(true)
     } finally {
       process.env.PATH = path
@@ -270,7 +286,7 @@ describe('installed servers', () => {
   }, 20_000)
 
   test('no node leaves no manager to offer, whatever else is on PATH', () => {
-    const root = tempDir('druk-lsp-root-')
+    const root = tempDir('luoicode-lsp-root-')
     const path = process.env.PATH
     process.env.PATH = ''
     try {
@@ -281,23 +297,23 @@ describe('installed servers', () => {
   })
 
   test('a prefix keeps the manager that filled it, so the removal matches the install', () => {
-    const root = tempDir('druk-lsp-root-')
+    const root = tempDir('luoicode-lsp-root-')
     writeFileSync(join(root, '.manager'), 'bun')
     expect(availablePackageManagers(root)).toEqual(['bun'])
   })
 
   test('installing a second server keeps the first', async () => {
-    const root = tempDir('druk-lsp-root-')
+    const root = tempDir('luoicode-lsp-root-')
 
-    expect(await installServer([fake('druk-fake-a')], root)).toBeNull()
-    expect(installedCommand(['druk-fake-a'], root)).not.toBeNull()
-    expect(await installServer([fake('druk-fake-b')], root)).toBeNull()
-    expect(installedCommand(['druk-fake-a'], root)).not.toBeNull()
-    expect(installedCommand(['druk-fake-b'], root)).not.toBeNull()
+    expect(await installServer([fake('luoicode-fake-a')], root)).toBeNull()
+    expect(installedCommand(['luoicode-fake-a'], root)).not.toBeNull()
+    expect(await installServer([fake('luoicode-fake-b')], root)).toBeNull()
+    expect(installedCommand(['luoicode-fake-a'], root)).not.toBeNull()
+    expect(installedCommand(['luoicode-fake-b'], root)).not.toBeNull()
   }, 60_000)
 
   test('a prefix filled before the manifest existed is described, not pruned', async () => {
-    const root = tempDir('druk-lsp-root-')
+    const root = tempDir('luoicode-lsp-root-')
     const pkg = join(root, 'node_modules', 'typescript-language-server')
     mkdirSync(pkg, { recursive: true })
     writeFileSync(
@@ -309,7 +325,7 @@ describe('installed servers', () => {
     const path = process.env.PATH
     process.env.PATH = ''
     try {
-      await installServer(['druk-no-such-package'], root)
+      await installServer(['luoicode-no-such-package'], root)
     } finally {
       process.env.PATH = path
     }
@@ -322,7 +338,7 @@ describe('installed servers', () => {
   }, 20_000)
 
   test('a manifest that omits an installed server gains it before the install', async () => {
-    const root = tempDir('druk-lsp-root-')
+    const root = tempDir('luoicode-lsp-root-')
     const pkg = join(root, 'node_modules', 'typescript-language-server')
     mkdirSync(pkg, { recursive: true })
     writeFileSync(
@@ -337,7 +353,7 @@ describe('installed servers', () => {
     const path = process.env.PATH
     process.env.PATH = ''
     try {
-      await installServer(['druk-no-such-package'], root)
+      await installServer(['luoicode-no-such-package'], root)
     } finally {
       process.env.PATH = path
     }
@@ -351,11 +367,11 @@ describe('installed servers', () => {
   }, 20_000)
 
   test('an install with no npm to run it fails instead of hanging', async () => {
-    const root = tempDir('druk-lsp-root-')
+    const root = tempDir('luoicode-lsp-root-')
     const path = process.env.PATH
     process.env.PATH = ''
     try {
-      expect(await installServer(['druk-no-such-package'], root)).toBe(
+      expect(await installServer(['luoicode-no-such-package'], root)).toBe(
         'npm is not installed, or not on PATH'
       )
     } finally {
@@ -365,7 +381,7 @@ describe('installed servers', () => {
 })
 
 const project = (files: Record<string, string>) => {
-  const dir = tempDir('druk-project-')
+  const dir = tempDir('luoicode-project-')
   for (const [name, content] of Object.entries(files)) {
     const path = join(dir, name)
     mkdirSync(join(path, '..'), { recursive: true })
@@ -376,6 +392,40 @@ const project = (files: Record<string, string>) => {
 
 describe('the project’s own server', () => {
   const TLS = ['typescript-language-server', '--stdio']
+  // A tsrs installed on this machine would otherwise answer every case below.
+  const path = process.env.PATH
+  beforeAll(() => {
+    process.env.PATH = ''
+  })
+  afterAll(() => {
+    process.env.PATH = path
+  })
+
+  test('tsrs in the project beats the TypeScript it pins', () => {
+    const dir = project({
+      'node_modules/.bin/tsc': '',
+      'node_modules/.bin/tsrs': '',
+      'node_modules/typescript/package.json': '{"version":"7.0.2"}',
+    })
+    expect(projectCommand('typescript', TLS, dir)).toEqual([
+      join(dir, 'node_modules', '.bin', 'tsrs'),
+      '--lsp',
+      '--stdio',
+    ])
+  })
+
+  test('a global tsrs is used where the project has none', () => {
+    const dir = project({ 'bin/tsrs': '#!/bin/sh\n' })
+    chmodSync(join(dir, 'bin', 'tsrs'), 0o755)
+    process.env.PATH = join(dir, 'bin')
+    try {
+      expect(projectCommand('typescript', TLS, project({}))?.[0]).toBe(
+        join(dir, 'bin', 'tsrs')
+      )
+    } finally {
+      process.env.PATH = ''
+    }
+  })
 
   test('a project with nothing installed leaves the choice to the caller', () => {
     expect(projectCommand('typescript', TLS, project({}))).toBeNull()
@@ -533,7 +583,7 @@ describe('headline', () => {
 
 describe('client against a live server', () => {
   test('handshake, didOpen diagnostics, didChange clearing them, dispose', async () => {
-    const dir = tempDir('druk-lsp-')
+    const dir = tempDir('luoicode-lsp-')
     const path = join(dir, 'a.ts')
     const deliveries = collector<Diagnostic[]>()
     const client = spawnLspClient({
@@ -568,7 +618,7 @@ describe('client against a live server', () => {
       missing: boolean
     }>()
     const client = spawnLspClient({
-      command: ['druk-no-such-language-server'],
+      command: ['luoicode-no-such-language-server'],
       id: 'test',
       onDiagnostics: () => {},
       onFail: (reason, missing) => onFail({ missing, reason }),

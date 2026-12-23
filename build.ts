@@ -26,7 +26,7 @@ export function hostTarget(): TargetName {
 }
 
 export function binaryName(target: TargetName): string {
-  return target.startsWith('windows-') ? 'druk.exe' : 'druk'
+  return target.startsWith('windows-') ? 'luoicode.exe' : 'luoicode'
 }
 
 export async function buildTarget(
@@ -41,14 +41,14 @@ export async function buildTarget(
   const result = await Bun.build({
     compile: {
       aot: true,
-      // druk opens inside other people's projects, whose bunfig.toml `preload` would kill startup.
+      // luoicode opens inside other people's projects, whose bunfig.toml `preload` would kill startup.
       autoloadBunfig: false,
       autoloadDotenv: false,
       outfile,
       target: TARGETS[target],
     },
     // There is no package.json to read the version from once this is one file.
-    define: { __DRUK_VERSION__: JSON.stringify(version) },
+    define: { __LUOICODE_VERSION__: JSON.stringify(version) },
     entrypoints: ['./src/index.tsx'],
     plugins: [solidPlugin],
     target: 'bun',

@@ -52,7 +52,7 @@ test('a server that could not start shows as failed, with the reason', async () 
   const dir = fixture({ 'a.ts': 'const a = 1\n' })
   const t = await launch(
     dir,
-    servedBy('druk-no-such-language-server'),
+    servedBy('luoicode-no-such-language-server'),
     { width: 110 },
     { openFile: join(dir, 'a.ts') }
   )
@@ -88,7 +88,7 @@ test('r on the page restarts the servers', async () => {
   await until(t, () => spawns(marker) === 2, LSP_WAIT)
 }, 30_000)
 
-test('d on the page refuses to remove a server druk did not install', async () => {
+test('d on the page refuses to remove a server luoicode did not install', async () => {
   const dir = fixture({ 'a.ts': 'const oops = 1\n' })
   const t = await launch(
     dir,
@@ -103,5 +103,5 @@ test('d on the page refuses to remove a server druk did not install', async () =
   await press(t, (input) => input.pressKey('d'))
   const frame = t.captureCharFrame()
   expect(frame).not.toContain('Remove language server')
-  expect(frame).toContain('druk did not install it')
+  expect(frame).toContain('luoicode did not install it')
 }, 30_000)

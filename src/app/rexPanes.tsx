@@ -37,7 +37,7 @@ export interface PaneViewProps {
   pane: PaneHost
 }
 
-// A compiled druk is its own runtime; from source, bun runs the entry again.
+// A compiled luoicode is its own runtime; from source, bun runs the entry again.
 export const paneCommand = (socket: string, id: string): string[] =>
   Bun.main.startsWith('/$bunfs/')
     ? [process.execPath, 'pane', socket, id]
@@ -64,7 +64,7 @@ export function createRexPanes(deps: {
 }) {
   const { rex } = deps
   const sides = new Map<string, Side>()
-  const socket = join(tmpdir(), `druk-${process.pid}.sock`)
+  const socket = join(tmpdir(), `luoicode-${process.pid}.sock`)
   let server: { close: () => void } | null = null
   let nextId = 1
 
@@ -156,7 +156,7 @@ export function createRexPanes(deps: {
   }
 
   const needsRex = (what: string) => {
-    deps.say(`${what} needs druk to run inside Rex`)
+    deps.say(`${what} needs luoicode to run inside Rex`)
   }
 
   // `anchor` is the block of the view asking: a split goes beside whoever asked for it.
@@ -208,7 +208,7 @@ export function createRexPanes(deps: {
   const openTerminal = async (anchor: string | null) => {
     const client = rex.client()
     if (!client || !rex.env) {
-      needsRex('A terminal beside druk')
+      needsRex('A terminal beside luoicode')
       return
     }
     try {

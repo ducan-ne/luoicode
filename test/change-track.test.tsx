@@ -35,7 +35,7 @@ const track = (t: Harness) => {
 }
 
 function repoWith(edit: (lines: string[]) => void) {
-  const dir = tempDir('druk-track-')
+  const dir = tempDir('luoicode-track-')
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir })
   initRepo(dir)
   writeFileSync(join(dir, 'big.ts'), SOURCE)
@@ -93,7 +93,7 @@ describe('the track agrees with the scrollbar', () => {
   ).join('\n')}\n`
 
   function wrappedRepo(changeAt: number) {
-    const dir = tempDir('druk-wrapped-')
+    const dir = tempDir('luoicode-wrapped-')
     const git = (...args: string[]) => execFileSync('git', args, { cwd: dir })
     initRepo(dir)
     writeFileSync(join(dir, 'big.ts'), WRAPPED)

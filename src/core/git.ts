@@ -1403,7 +1403,7 @@ export const KNOWN: readonly (readonly [RegExp, string])[] = [
   ],
   [
     /terminal prompts disabled|could not read (?:Username|Password)/iu,
-    "No stored credentials for the remote — druk can't prompt for them",
+    "No stored credentials for the remote — luoicode can't prompt for them",
   ],
   [/Permission denied \(publickey\)/iu, 'The remote rejected your SSH key'],
   [
@@ -1433,7 +1433,7 @@ export function explain(stderr: string, stdout = ''): string {
 async function mutate(cwd: string, args: string[]): Promise<GitResult> {
   const result = await runProcess('git', args, {
     cwd,
-    // Without this git prompts for credentials on the terminal druk owns, and the TUI hangs behind it.
+    // Without this git prompts for credentials on the terminal luoicode owns, and the TUI hangs behind it.
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
     timeout: MUTATE_TIMEOUT,
   })
@@ -1934,7 +1934,7 @@ export function fetchRefs(
 }
 
 export function pull(cwd: string): Promise<GitResult> {
-  // --ff-only: a real merge opens an editor druk cannot host.
+  // --ff-only: a real merge opens an editor luoicode cannot host.
   return mutate(cwd, ['pull', '--ff-only'])
 }
 
@@ -1991,6 +1991,6 @@ export function deleteBranch(
 }
 
 export function mergeBranch(cwd: string, name: string): Promise<GitResult> {
-  // --no-edit: a merge commit otherwise opens an editor druk cannot host.
+  // --no-edit: a merge commit otherwise opens an editor luoicode cannot host.
   return mutate(cwd, ['merge', '--no-edit', name])
 }

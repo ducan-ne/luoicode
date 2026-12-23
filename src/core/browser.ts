@@ -7,8 +7,8 @@ const OPENER: Record<string, [string, string[]]> = {
   win32: ['cmd', ['/c', 'start', '']],
 }
 
-// Over SSH the opener runs on the machine druk is on, not the one being looked at.
-const ENV = 'DRUK_BROWSER'
+// Over SSH the opener runs on the machine luoicode is on, not the one being looked at.
+const ENV = 'LUOICODE_BROWSER'
 
 const disabled = () => process.env[ENV] === 'off' || process.env[ENV] === '0'
 

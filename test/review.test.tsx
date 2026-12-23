@@ -20,7 +20,7 @@ import type { Harness } from './helpers'
 import { tempDir } from './temp'
 
 test('notes survive a restart, and clearing forgets the project', () => {
-  const file = join(tempDir('druk-notes-'), 'review.json')
+  const file = join(tempDir('luoicode-notes-'), 'review.json')
   const note = {
     at: 1,
     body: 'wrong',
@@ -37,7 +37,7 @@ test('notes survive a restart, and clearing forgets the project', () => {
   expect(loadNotes('/p', file)).toEqual([])
 })
 
-const NOTES_PATH = join(process.env.XDG_CONFIG_HOME!, 'druk', 'review.json')
+const NOTES_PATH = join(process.env.XDG_CONFIG_HOME!, 'luoicode', 'review.json')
 
 const theirNote = (dir: string, id: string, body: string) => ({
   at: 1,
@@ -336,7 +336,7 @@ test('a stale overwrite gives back the note it never saw', async () => {
   )
 })
 
-test('an agent may delete a note druk wrote, once it is not a race', async () => {
+test('an agent may delete a note luoicode wrote, once it is not a race', async () => {
   const dir = fixture(PROJECT)
   const t = await launch(dir, {}, { height: 24, width: 100 })
   await openFile(t, 'a.ts')

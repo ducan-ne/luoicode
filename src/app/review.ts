@@ -83,7 +83,7 @@ export function createReview(deps: {
       return
     }
     const held = notes()
-    // The value compare absorbs the watch event some platforms send for druk's own save.
+    // The value compare absorbs the watch event some platforms send for luoicode's own save.
     if (
       fresh.length === held.length &&
       fresh.every((note, i) => sameNote(note, held[i]!))

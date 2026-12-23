@@ -8,7 +8,7 @@ import { initRepo } from './repo'
 import { tempDir } from './temp'
 
 function repo(files: Record<string, string>) {
-  const dir = tempDir('druk-changeopen-')
+  const dir = tempDir('luoicode-changeopen-')
   initRepo(dir)
   for (const [name, content] of Object.entries(files)) {
     writeFileSync(join(dir, name), content)

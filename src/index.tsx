@@ -12,8 +12,8 @@ if (flag !== null) {
   process.exit(0)
 }
 
-// Before the path handling: `update` is a command, not a directory to open.
-if (process.argv[2] === 'update') {
+// Before the path handling: `upgrade` is a command, not a directory to open.
+if (process.argv[2] === 'upgrade') {
   process.exit(await runUpgrade())
 }
 
@@ -28,7 +28,7 @@ const mode = LAUNCH_MODES.includes(process.argv[2] ?? '')
 const arg = process.argv[mode ? 3 : 2]
 const target = resolveTarget(arg, process.cwd())
 if (!target) {
-  process.stderr.write(`druk: no such file or directory: ${arg}\n`)
+  process.stderr.write(`luoicode: no such file or directory: ${arg}\n`)
   process.exit(1)
 }
 

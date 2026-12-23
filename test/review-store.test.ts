@@ -6,7 +6,7 @@ import { loadNotes, readNotes, saveNotes } from '../src/core/review'
 import type { ReviewNote } from '../src/core/review'
 import { tempDir } from './temp'
 
-const notesFile = () => join(tempDir('druk-review-store-'), 'review.json')
+const notesFile = () => join(tempDir('luoicode-review-store-'), 'review.json')
 
 const note = (id: string, over: Partial<ReviewNote> = {}): ReviewNote => ({
   at: 1,

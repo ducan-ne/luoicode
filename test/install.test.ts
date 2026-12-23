@@ -18,7 +18,7 @@ const script = new URL('../install', import.meta.url).pathname
 
 const scratches: string[] = []
 function scratch() {
-  const dir = tempDir('druk-install-')
+  const dir = tempDir('luoicode-install-')
   scratches.push(dir)
   return dir
 }
@@ -42,7 +42,7 @@ async function runInstall(installDir: string, binary: string) {
   const proc = Bun.spawn(
     ['bash', script, '--binary', binary, '--no-modify-path'],
     {
-      env: { ...process.env, DRUK_INSTALL_DIR: installDir },
+      env: { ...process.env, LUOICODE_INSTALL_DIR: installDir },
       stderr: 'pipe',
       stdout: 'pipe',
     }
@@ -61,13 +61,13 @@ const asRoot = process.getuid?.() === 0
 describe('install --binary', () => {
   test('replaces the executable while it is the running process', async () => {
     const { bin, next } = setup()
-    cpSync(Bun.which('sleep')!, join(bin, 'druk'))
-    const running = Bun.spawn([join(bin, 'druk'), '30'])
+    cpSync(Bun.which('sleep')!, join(bin, 'luoicode'))
+    const running = Bun.spawn([join(bin, 'luoicode'), '30'])
     try {
       const result = await runInstall(bin, next)
       expect(result.exitCode).toBe(0)
-      expect(readFileSync(join(bin, 'druk'), 'utf-8')).toContain('v2')
-      expect(readdirSync(bin)).toEqual(['druk'])
+      expect(readFileSync(join(bin, 'luoicode'), 'utf-8')).toContain('v2')
+      expect(readdirSync(bin).toSorted()).toEqual(['lc', 'luoicode'])
     } finally {
       running.kill()
       await running.exited
@@ -76,31 +76,31 @@ describe('install --binary', () => {
 
   test('refuses a symlinked destination and leaves it untouched', async () => {
     const { dir, bin, next } = setup()
-    const referent = join(dir, 'real-druk')
+    const referent = join(dir, 'real-luoicode')
     writeFileSync(referent, 'someone else set this up', { mode: 0o755 })
-    symlinkSync(referent, join(bin, 'druk'))
+    symlinkSync(referent, join(bin, 'luoicode'))
     const result = await runInstall(bin, next)
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toContain('symlink')
-    expect(readlinkSync(join(bin, 'druk'))).toBe(referent)
+    expect(readlinkSync(join(bin, 'luoicode'))).toBe(referent)
     expect(readFileSync(referent, 'utf-8')).toBe('someone else set this up')
-    expect(readdirSync(bin)).toEqual(['druk'])
+    expect(readdirSync(bin)).toEqual(['luoicode'])
   })
 
   test.skipIf(asRoot)(
     'a copy that fails leaves the old binary and no staging file',
     async () => {
       const { bin, next } = setup()
-      writeFileSync(join(bin, 'druk'), 'the version that works', {
+      writeFileSync(join(bin, 'luoicode'), 'the version that works', {
         mode: 0o755,
       })
       chmodSync(next, 0o000)
       const result = await runInstall(bin, next)
       expect(result.exitCode).not.toBe(0)
-      expect(readFileSync(join(bin, 'druk'), 'utf-8')).toBe(
+      expect(readFileSync(join(bin, 'luoicode'), 'utf-8')).toBe(
         'the version that works'
       )
-      expect(readdirSync(bin)).toEqual(['druk'])
+      expect(readdirSync(bin)).toEqual(['luoicode'])
     }
   )
 
@@ -108,14 +108,14 @@ describe('install --binary', () => {
     'a non-writable install dir fails with a clear error',
     async () => {
       const { bin, next } = setup()
-      writeFileSync(join(bin, 'druk'), 'the version that works', {
+      writeFileSync(join(bin, 'luoicode'), 'the version that works', {
         mode: 0o755,
       })
       chmodSync(bin, 0o555)
       const result = await runInstall(bin, next)
       expect(result.exitCode).toBe(1)
       expect(result.stderr).toContain(`cannot write to ${bin}`)
-      expect(readFileSync(join(bin, 'druk'), 'utf-8')).toBe(
+      expect(readFileSync(join(bin, 'luoicode'), 'utf-8')).toBe(
         'the version that works'
       )
     }

@@ -180,7 +180,7 @@ test('resolving one conflict leaves the other, and says how many are left', asyn
 })
 
 test('a real merge conflict resolves from the panel through to a commit', async () => {
-  const dir = tempDir('druk-merge-')
+  const dir = tempDir('luoicode-merge-')
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir })
   initRepo(dir)
   writeFileSync(join(dir, 'a.ts'), 'const b = 1\n')

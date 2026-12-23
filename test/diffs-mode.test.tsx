@@ -6,8 +6,8 @@ import { launch, press, toggleSidebar, untilFrame } from './helpers'
 import { git, initRepo } from './repo'
 import { tempDir } from './temp'
 
-test('`druk diffs` opens on the changes page with the sidebar hidden but reachable', async () => {
-  const dir = tempDir('druk-diffs-')
+test('`luoicode diffs` opens on the changes page with the sidebar hidden but reachable', async () => {
+  const dir = tempDir('luoicode-diffs-')
   initRepo(dir)
   writeFileSync(join(dir, 'a.ts'), 'const a = 1\n')
   git(dir, 'add', '.')
@@ -16,15 +16,15 @@ test('`druk diffs` opens on the changes page with the sidebar hidden but reachab
 
   const t = await launch(dir, {}, { height: 24, width: 100 }, { mode: 'diffs' })
   await untilFrame(t, 'CHANGED')
-  expect(t.captureCharFrame()).not.toContain('DRUK-')
+  expect(t.captureCharFrame()).not.toContain('LUOICODE-')
 
   await toggleSidebar(t)
-  await untilFrame(t, 'DRUK-')
+  await untilFrame(t, 'LUOICODE-')
   expect(t.captureCharFrame()).toContain('CHANGED')
 })
 
-test('`druk git` opens on the source-control panel with the keyboard in it and no tabs', async () => {
-  const dir = tempDir('druk-git-mode-')
+test('`luoicode git` opens on the source-control panel with the keyboard in it and no tabs', async () => {
+  const dir = tempDir('luoicode-git-mode-')
   initRepo(dir)
   writeFileSync(join(dir, 'a.ts'), 'const a = 1\n')
   writeFileSync(join(dir, 'b.ts'), 'const b = 1\n')

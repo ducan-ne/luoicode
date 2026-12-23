@@ -21,7 +21,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd })
 
 function adrift() {
-  const { clone } = originWithClones('druk-adrift-')
+  const { clone } = originWithClones('luoicode-adrift-')
 
   const mine = clone('mine')
   writeFileSync(join(mine, 'a.ts'), 'const a = 1\n')

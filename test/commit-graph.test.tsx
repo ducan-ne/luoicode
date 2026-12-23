@@ -78,11 +78,11 @@ test('refs are read as the kind of thing they name', () => {
 const at = (remote: string) => forgeCommitUrl(remote, 'abc123')
 
 test('a remote becomes the forge URL for a commit', () => {
-  expect(at('git@github.com:letstri/druk.git')).toBe(
-    'https://github.com/letstri/druk/commit/abc123'
+  expect(at('git@github.com:ducan-ne/luoicode.git')).toBe(
+    'https://github.com/ducan-ne/luoicode/commit/abc123'
   )
-  expect(at('https://github.com/letstri/druk.git')).toBe(
-    'https://github.com/letstri/druk/commit/abc123'
+  expect(at('https://github.com/ducan-ne/luoicode.git')).toBe(
+    'https://github.com/ducan-ne/luoicode/commit/abc123'
   )
   expect(at('ssh://git@gitlab.com:2222/group/sub/repo.git')).toBe(
     'https://gitlab.com/group/sub/repo/-/commit/abc123'
@@ -147,7 +147,7 @@ test('reading a commit and closing it leaves the graph where it was', async () =
 
 test('o names the forge for the commit under the cursor', async () => {
   const dir = repo()
-  git(dir, 'remote', 'add', 'origin', 'git@github.com:letstri/druk.git')
+  git(dir, 'remote', 'add', 'origin', 'git@github.com:ducan-ne/luoicode.git')
   const t = await launch(dir, {}, { width: 120 })
   await runCommand(t, 'Commit graph')
   await untilFrame(t, 'merge side')
@@ -156,7 +156,7 @@ test('o names the forge for the commit under the cursor', async () => {
   expect(t.captureCharFrame()).toContain('o remote')
   await press(t, (i) => i.typeText('o'))
 
-  // `DRUK_BROWSER=off` (test/setup.ts) keeps the desktop out of it; the link is copied instead.
+  // `LUOICODE_BROWSER=off` (test/setup.ts) keeps the desktop out of it; the link is copied instead.
   await untilFrame(t, 'on github.com')
   expect(t.captureCharFrame()).toContain('Copied the link to')
 })

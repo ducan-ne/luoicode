@@ -25,7 +25,7 @@ import { tempDir } from './temp'
 
 // Both inside one registered temp directory, or the checkout outlives the sweep.
 function repoWithWorktree(branch: string) {
-  const base = tempDir('druk-ws-')
+  const base = tempDir('luoicode-ws-')
   const main = join(base, 'main')
   const side = join(base, 'side')
   mkdirSync(main, { recursive: true })

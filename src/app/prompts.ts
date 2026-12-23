@@ -732,7 +732,7 @@ export function createPromptHandlers(deps: {
       case 'uninstallServer': {
         return {
           danger: true,
-          message: `Delete druk's copy of ${p.name} from ${SERVER_ROOT}? This removes ${p.packages.join(', ')}.`,
+          message: `Delete luoicode's copy of ${p.name} from ${SERVER_ROOT}? This removes ${p.packages.join(', ')}.`,
           title: 'Remove language server',
           verb: 'remove it',
         }

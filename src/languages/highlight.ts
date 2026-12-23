@@ -48,26 +48,26 @@ let styleById: Map<number, StyleDefinitionInput> | null = null
 let definitionById: Map<number, StyleDefinition> | null = null
 const overlaidIds = new Map<string, number | null>()
 
-export const DEPRECATED_GROUP = 'druk.problem.deprecated'
+export const DEPRECATED_GROUP = 'luoicode.problem.deprecated'
 
 export const CONFLICT_GROUPS = {
-  marker: 'druk.conflict.marker',
-  ours: 'druk.conflict.ours',
-  theirs: 'druk.conflict.theirs',
+  marker: 'luoicode.conflict.marker',
+  ours: 'luoicode.conflict.ours',
+  theirs: 'luoicode.conflict.theirs',
 } as const
 
-export const FLASH_GROUP = 'druk.jump.flash'
+export const FLASH_GROUP = 'luoicode.jump.flash'
 
 export const SEARCH_GROUPS = {
-  current: 'druk.search.current',
-  match: 'druk.search.match',
+  current: 'luoicode.search.current',
+  match: 'luoicode.search.match',
 } as const
 
 export const DIFF_GROUPS = {
-  added: 'druk.diff.added',
-  hunk: 'druk.diff.hunk',
-  meta: 'druk.diff.meta',
-  removed: 'druk.diff.removed',
+  added: 'luoicode.diff.added',
+  hunk: 'luoicode.diff.hunk',
+  meta: 'luoicode.diff.meta',
+  removed: 'luoicode.diff.removed',
 } as const
 
 // The markdown renderable and its grammar ask for groups no theme lists: the native style table
@@ -106,11 +106,15 @@ export function getSyntaxStyle(): SyntaxStyle {
         ...syntaxTheme,
         [INDENT_GUIDE]: { bg: ui.indentGuide },
         // Background only, no underline: OpenTUI's underline takes the text's own colour.
-        'druk.problem.error': { bg: mixColors(ui.solidBg, ui.error, 0.16) },
-        'druk.problem.hint': { bg: mixColors(ui.solidBg, ui.dim, 0.1) },
-        'druk.problem.info': { bg: mixColors(ui.solidBg, ui.dim, 0.1) },
-        'druk.problem.unnecessary': { fg: mixColors(ui.solidBg, ui.text, 0.4) },
-        'druk.problem.warning': { bg: mixColors(ui.solidBg, ui.dirty, 0.13) },
+        'luoicode.problem.error': { bg: mixColors(ui.solidBg, ui.error, 0.16) },
+        'luoicode.problem.hint': { bg: mixColors(ui.solidBg, ui.dim, 0.1) },
+        'luoicode.problem.info': { bg: mixColors(ui.solidBg, ui.dim, 0.1) },
+        'luoicode.problem.unnecessary': {
+          fg: mixColors(ui.solidBg, ui.text, 0.4),
+        },
+        'luoicode.problem.warning': {
+          bg: mixColors(ui.solidBg, ui.dirty, 0.13),
+        },
         [CONFLICT_GROUPS.ours]: {
           bg: mixColors(ui.solidBg, ui.gitDeleted, 0.14),
         },
@@ -254,7 +258,7 @@ export function styleForId(id: number): StyleDefinitionInput | undefined {
 }
 
 export function filetypeForPath(path: string): string | undefined {
-  // Both separators: druk ships for Windows.
+  // Both separators: luoicode ships for Windows.
   return filetypeForName(
     path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
   )
@@ -487,11 +491,11 @@ export function lexerFor(filetype: string | undefined): string | null {
   if (own) {
     return own
   }
-  // A markdown fence names any language; pierre carries lexers druk opens no file in.
+  // A markdown fence names any language; pierre carries lexers luoicode opens no file in.
   return isSupportedLanguage(filetype) ? filetype : null
 }
 
-// Pierre's names where druk's themes say them otherwise; null is a token nothing paints.
+// Pierre's names where luoicode's themes say them otherwise; null is a token nothing paints.
 const PIERRE_GROUP: Record<string, string | null> = {
   background: null,
   emphasis: 'markup.italic',
@@ -513,8 +517,8 @@ const GROUPS = tokenNames.map((name) =>
   name in PIERRE_GROUP ? PIERRE_GROUP[name]! : name
 )
 
-// Theme options are required, and druk paints from the names rather than pierre's colours.
-const NO_THEME = { appearance: 'dark', name: 'druk', style: {} }
+// Theme options are required, and luoicode paints from the names rather than pierre's colours.
+const NO_THEME = { appearance: 'dark', name: 'luoicode', style: {} }
 
 // `packed24` records are `id << 24 | end`.
 const PACKED_ID = 2 ** 24

@@ -60,7 +60,7 @@ function toEvent(message: Json): RexEvent | null {
 
 export async function connectRex(
   socket: string,
-  name = 'druk'
+  name = 'luoicode'
 ): Promise<RexClient> {
   const waiting = new Map<
     string,

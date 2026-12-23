@@ -11,7 +11,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf-8' })
 
 function repo() {
-  const dir = tempDir('druk-blobs-')
+  const dir = tempDir('luoicode-blobs-')
   initRepo(dir)
   writeFileSync(join(dir, 'a.txt'), 'one\ntwo\n')
   // The batch header counts bytes, not string length.
@@ -48,7 +48,7 @@ describe('blobTexts', () => {
   })
 
   test('outside a repository every spec is null', () => {
-    const texts = blobTexts(tempDir('druk-blobs-'), ['HEAD:./a.txt'])
+    const texts = blobTexts(tempDir('luoicode-blobs-'), ['HEAD:./a.txt'])
 
     expect(texts.get('HEAD:./a.txt')).toBeNull()
   })

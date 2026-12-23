@@ -86,14 +86,14 @@ describe('wrapText', () => {
 describe('an open modal', () => {
   test('dims what is behind it without hiding it', async () => {
     const t = await launch(fixture(PROJECT), {}, { height: 30, width: 100 })
-    const before = fgOf(t, 'DRUK-')
+    const before = fgOf(t, 'LUOICODE-')
     expect(before).not.toBe('')
 
     await openPalette(t)
     await settle(t)
-    const behind = fgOf(t, 'DRUK-')
+    const behind = fgOf(t, 'LUOICODE-')
 
-    expect(t.captureCharFrame()).toContain('DRUK-')
+    expect(t.captureCharFrame()).toContain('LUOICODE-')
     expect(behind).not.toBe(before)
     expect(Number.parseInt(behind, 16)).toBeLessThan(
       Number.parseInt(before, 16)

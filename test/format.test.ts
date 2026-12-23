@@ -12,7 +12,7 @@ import {
 import { tempDir } from './temp'
 
 function script(code: string): { command: string[]; dir: string } {
-  const dir = tempDir('druk-fmt-')
+  const dir = tempDir('luoicode-fmt-')
   const file = join(dir, 'tool.js')
   writeFileSync(file, code)
   return { command: [process.execPath, file], dir }
@@ -86,7 +86,7 @@ describe('formatArgs', () => {
 })
 
 function projectWithBin(name: string, code: string): string {
-  const dir = tempDir('druk-proj-')
+  const dir = tempDir('luoicode-proj-')
   const bin = join(dir, 'node_modules', '.bin')
   mkdirSync(bin, { recursive: true })
   const file = join(bin, name)
@@ -104,7 +104,7 @@ describe('resolveBin', () => {
   })
 
   test('a name the project did not install is left to PATH', () => {
-    const dir = tempDir('druk-proj-')
+    const dir = tempDir('luoicode-proj-')
     expect(resolveBin('gofmt', dir)).toBe('gofmt')
   })
 
@@ -119,18 +119,20 @@ describe('resolveBin', () => {
 
 describe('runFormatter', () => {
   test('a locally installed formatter runs without being on PATH', async () => {
-    const dir = projectWithBin('druk-local-fmt', 'process.exit(0)')
-    expect(await runFormatter(['druk-local-fmt'], '/p/a.ts', dir)).toBeNull()
+    const dir = projectWithBin('luoicode-local-fmt', 'process.exit(0)')
+    expect(
+      await runFormatter(['luoicode-local-fmt'], '/p/a.ts', dir)
+    ).toBeNull()
   })
 
   test('a missing binary reports name and PATH, not a stack', async () => {
     const error = await runFormatter(
-      ['druk-no-such-formatter'],
+      ['luoicode-no-such-formatter'],
       '/p/a.ts',
       '/tmp'
     )
     expect(error).toBe(
-      'druk-no-such-formatter is not installed, or not on PATH'
+      'luoicode-no-such-formatter is not installed, or not on PATH'
     )
   })
 

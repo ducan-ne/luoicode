@@ -21,7 +21,7 @@ interface Span {
 }
 
 function repo(files: Record<string, string>) {
-  const dir = tempDir('druk-hunks-')
+  const dir = tempDir('luoicode-hunks-')
   initRepo(dir)
   for (const [name, content] of Object.entries(files)) {
     writeFileSync(join(dir, name), content)

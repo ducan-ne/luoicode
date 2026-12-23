@@ -50,7 +50,7 @@ const rowsWith = (t: Harness, text: string) =>
     .filter((line) => line.includes(text)).length
 
 function repo(files: Record<string, string>) {
-  const dir = tempDir('druk-changes-')
+  const dir = tempDir('luoicode-changes-')
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir })
   initRepo(dir)
   for (const [name, content] of Object.entries(files)) {
@@ -177,7 +177,7 @@ test('a path staged and then edited is two sections', async () => {
 })
 
 test('Enter on an Incoming commit closes the page so the commit is visible', async () => {
-  const base = tempDir('druk-changes-sync-')
+  const base = tempDir('luoicode-changes-sync-')
   const origin = join(base, 'origin.git')
   execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin])
   const mine = join(base, 'mine')

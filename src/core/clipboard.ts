@@ -19,7 +19,7 @@ const PASTE: [string, string[]][] = [
 ]
 
 // Tests share the machine's clipboard with whoever is sitting at it: an in-memory one instead.
-const ENV = 'DRUK_CLIPBOARD'
+const ENV = 'LUOICODE_CLIPBOARD'
 let memory: string | null = null
 
 function detached(): boolean {

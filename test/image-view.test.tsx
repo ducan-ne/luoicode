@@ -23,7 +23,7 @@ function project(): { dir: string; png: string } {
 describe('image viewer', () => {
   // The core decodes off the thread, so the dimensions and the picture arrive a frame or
   // more after the tab does.
-  test('druk logo.png opens the viewer, not a refusal', async () => {
+  test('luoicode logo.png opens the viewer, not a refusal', async () => {
     const { dir, png } = project()
     const t = await launch(
       dir,

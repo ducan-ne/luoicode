@@ -4,8 +4,8 @@ import { dirname, join } from 'node:path'
 
 const WARNINGS_LOG = join(
   process.env.XDG_STATE_HOME ?? join(os.homedir(), '.local', 'state'),
-  'druk',
-  'druk.log'
+  'luoicode',
+  'luoicode.log'
 )
 
 // Bun's own warning listener writes to stderr, i.e. the screen: only removing it silences it.

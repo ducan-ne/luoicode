@@ -15,8 +15,10 @@ test('a console that prints OSC strings gets no title', () => {
   expect(supportsTitle(env('linux'), true)).toBe(false)
   expect(supportsTitle(env('dumb'), true)).toBe(false)
   expect(supportsTitle(env('xterm-256color'), false)).toBe(false)
-  expect(supportsTitle({ DRUK_TITLE: '1', TERM: 'linux' }, true)).toBe(true)
-  expect(supportsTitle({ DRUK_TITLE: '0', TERM: 'xterm' }, true)).toBe(false)
+  expect(supportsTitle({ LUOICODE_TITLE: '1', TERM: 'linux' }, true)).toBe(true)
+  expect(supportsTitle({ LUOICODE_TITLE: '0', TERM: 'xterm' }, true)).toBe(
+    false
+  )
 })
 
 test('a control character in the name cannot end the sequence early', () => {
@@ -24,12 +26,12 @@ test('a control character in the name cannot end the sequence early', () => {
 })
 
 test('the title names the file, the project and the dirty mark', () => {
-  expect(formatTitle('druk', null, false)).toBe('druk — druk')
-  expect(formatTitle('druk', '/p/src/app/App.tsx', false)).toBe(
-    'App.tsx — druk — druk'
+  expect(formatTitle('luoicode', null, false)).toBe('luoicode — luoicode')
+  expect(formatTitle('luoicode', '/p/src/app/App.tsx', false)).toBe(
+    'App.tsx — luoicode — luoicode'
   )
-  expect(formatTitle('druk', '/p/src/app/App.tsx', true)).toBe(
-    '● App.tsx — druk — druk'
+  expect(formatTitle('luoicode', '/p/src/app/App.tsx', true)).toBe(
+    '● App.tsx — luoicode — luoicode'
   )
 })
 

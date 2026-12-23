@@ -11,7 +11,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd })
 
 function remoteSetup() {
-  const { clone } = originWithClones('druk-footer-')
+  const { clone } = originWithClones('luoicode-footer-')
 
   const mine = clone('mine')
   writeFileSync(join(mine, 'a.ts'), 'const a = 1\n')

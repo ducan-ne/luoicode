@@ -7,7 +7,7 @@ import type { BulkProgress } from '../src/core/bulk'
 import { tempDir } from './temp'
 
 function heavyDir(count: number) {
-  const base = tempDir('druk-bulk-')
+  const base = tempDir('luoicode-bulk-')
   const dir = join(base, 'node_modules')
   for (let index = 0; index < count; index += 1) {
     mkdirSync(join(dir, `pkg-${index}`), { recursive: true })

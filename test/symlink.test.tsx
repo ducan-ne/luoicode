@@ -8,7 +8,7 @@ import { launch, openFile, press } from './helpers'
 import { tempDir } from './temp'
 
 function linked() {
-  const base = tempDir('druk-link-')
+  const base = tempDir('luoicode-link-')
   const target = join(base, 'target')
   const project = join(base, 'project')
   mkdirSync(target)

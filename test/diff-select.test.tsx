@@ -9,7 +9,7 @@ import { initRepo } from './repo'
 import { tempDir } from './temp'
 
 function repo(files: Record<string, string>) {
-  const dir = tempDir('druk-diffsel-')
+  const dir = tempDir('luoicode-diffsel-')
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir })
   initRepo(dir)
   for (const [name, content] of Object.entries(files)) {

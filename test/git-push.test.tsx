@@ -10,7 +10,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd })
 
 function diverged() {
-  const { origin, clone } = originWithClones('druk-push-')
+  const { origin, clone } = originWithClones('luoicode-push-')
 
   const mine = clone('mine')
   writeFileSync(join(mine, 'a.ts'), 'const a = 1\n')

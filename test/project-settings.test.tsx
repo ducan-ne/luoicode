@@ -22,12 +22,12 @@ afterEach(() => {
 
 const project = (overrides: Record<string, unknown>) =>
   fixture({
-    '.druk/settings.json': JSON.stringify(overrides),
+    '.luoicode/settings.json': JSON.stringify(overrides),
     'a.ts': 'const a = 1\n',
   })
 
 const local = (dir: string) =>
-  JSON.parse(readFileSync(join(dir, '.druk', 'settings.json'), 'utf-8'))
+  JSON.parse(readFileSync(join(dir, '.luoicode', 'settings.json'), 'utf-8'))
 
 const userVim = () =>
   existsSync(CONFIG_FILE)
@@ -51,10 +51,10 @@ const rowOf = (t: Harness, label: string) =>
 test('the project file outranks the user settings', async () => {
   const hidden = await launch(project({ showDotfiles: false }))
   expect(hidden.captureCharFrame()).toContain('a.ts')
-  expect(hidden.captureCharFrame()).not.toContain('.druk')
+  expect(hidden.captureCharFrame()).not.toContain('.luoicode')
 
   const shown = await launch(project({}))
-  expect(shown.captureCharFrame()).toContain('.druk')
+  expect(shown.captureCharFrame()).toContain('.luoicode')
 })
 
 test('a key the project leaves out keeps the user value', async () => {
@@ -101,7 +101,7 @@ test('Backspace drops an override and the user value comes back', async () => {
 
 test('a broken or bogus project file is ignored, not fatal', async () => {
   const broken = await launch(
-    fixture({ '.druk/settings.json': '{ nope', 'a.ts': 'const a = 1\n' })
+    fixture({ '.luoicode/settings.json': '{ nope', 'a.ts': 'const a = 1\n' })
   )
   expect(broken.captureCharFrame()).toContain('a.ts')
 

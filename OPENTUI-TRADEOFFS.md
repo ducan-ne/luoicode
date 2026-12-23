@@ -1,11 +1,11 @@
 # Custom implementations that could be replaced — and what it costs
 
-Every place druk does for itself something OpenTUI either does differently or does
+Every place luoicode does for itself something OpenTUI either does differently or does
 not do at all, with the native alternative that exists and the feature that is
 lost by taking it.
 
 Checked against **@opentui/core 0.8.0** (`node_modules/@opentui/core/*.d.ts` and
-the shipped implementation), druk **1.40.1**, commit `ce65de3`. Re-verify against
+the shipped implementation), luoicode **1.40.1**, commit `ce65de3`. Re-verify against
 the package on an OpenTUI bump: several entries below exist only because a setter,
 an event or a style attribute is missing, and any of those may land upstream.
 
@@ -33,7 +33,7 @@ one of vim's own selections and the editor's mouse-down puts `boundary` back.
   stops with the last line at the bottom. There is no `scrollBeyondLastLine` option,
   and the renderable's `scrollMargin` is a constructor option with no setter — only
   `EditorView.setScrollMargin` reaches it after construction.
-- **Degrades**: the `scrollPastEnd` setting goes (VS Code's default, and druk's).
+- **Degrades**: the `scrollPastEnd` setting goes (VS Code's default, and luoicode's).
   The end of a file is then only readable from the very bottom row of the terminal.
   The margin goes back to OpenTUI's 0.2 — a fifth of the pane — so the view scrolls
   four rows before the caret has reached an edge, where VS Code's
@@ -45,7 +45,7 @@ Not a trade-off: the Zig view pins the viewport to the cursor as it draws. A
 `setViewport(…, moveCursor: false)` lands (`getViewport` reports the new offset) and
 is undone before the frame reaches the screen, so a wheel notch either drags the
 caret along or does nothing at all. OpenTUI's own `handleScroll` passes
-`moveCursor: true` for that reason and druk follows it. VS Code's behaviour — the
+`moveCursor: true` for that reason and luoicode follows it. VS Code's behaviour — the
 caret staying put while the view moves away, and the view snapping back to it on the
 next keystroke — needs an upstream way to detach the two. Re-check on a bump.
 
@@ -99,7 +99,7 @@ next keystroke — needs an upstream way to detach the two. Re-check on a bump.
   that argument today, which is what keeps the native path unreachable). `MouseEvent`
   still carries no click count, so the tree's double-click to open cannot be had this
   way at all.
-- **Degrades**: the native line selection stops at the end of the line, where druk's
+- **Degrades**: the native line selection stops at the end of the line, where luoicode's
   takes the `\n` with it — so a triple-click would copy a line that pastes without its
   break, and typing over one would leave the emptied line behind instead of removing it
   (`lineRangeAt`'s comment, and the "Copied const data = []" case in
@@ -148,7 +148,7 @@ next keystroke — needs an upstream way to detach the two. Re-check on a bump.
   (capture, overlay) pair on first use.
 - **Native**: `SyntaxStyle.mergeStyles(...names)` merges styles — but it takes style
   *names* and returns a `MergedStyle` (fg/bg/attributes), while the buffer's highlight
-  API takes a style *id* and druk holds the base as an id from the highlight pass.
+  API takes a style *id* and luoicode holds the base as an id from the highlight pass.
 - **Degrades**: without the pre-combined id the native buffer replaces the cell's style
   rather than merging, so every background-only overlay — diagnostic tints, merge
   conflict sides, diff row fills — repaints the code it covers as flat unstyled text.
@@ -194,7 +194,7 @@ on a native context, so `columns.ts` holds one small context of its own for it.
 - **Native**: `useTerminalDimensions()` reports the *terminal* size;
   `LayoutEvents.RESIZED` is emitted by the root renderable only, and `on('resized')` on
   any other renderable throws. Since 0.8 lifecycle hooks are copied from the class
-  prototype, so the per-instance `onResize` patch druk used before is never called.
+  prototype, so the per-instance `onResize` patch luoicode used before is never called.
   `onSizeChange` fires before the textarea's own layout is read in the same pass, which
   is what the microtask waits out.
 - **Degrades**: a pane resizes without the terminal doing so — the sidebar toggling,
@@ -216,7 +216,7 @@ on a native context, so `columns.ts` holds one small context of its own for it.
   `key.sequence`, but exposes no distinction from its key-code fallback. The native
   input rejects text with Alt still set and treats a Space key as a literal space,
   even when it committed a dead key's different text.
-- **Degrades**: with a Ukrainian or Russian layout up, every shortcut in druk is dead
+- **Degrades**: with a Ukrainian or Russian layout up, every shortcut in luoicode is dead
   (Ctrl+ф does not save), Caps Lock without associated text types lowercase, and
   Option symbols and dead-key compositions can be lost or replaced by a space.
 
@@ -230,7 +230,7 @@ on a native context, so `columns.ts` holds one small context of its own for it.
 - **Degrades**: its row list is the patch's lines and nothing else — no row between
   hunks, so no folded-context row, no enclosing scope, no click to expand; no background
   per span, so no word-level change tint, moved-block tint or search marks; and its panes
-  are private members, which is how druk used to reach them (`panesOf`, now gone) to hand
+  are private members, which is how luoicode used to reach them (`panesOf`, now gone) to hand
   them highlights and repaint padding rows. Every diff page's `]`/`[`, `z`, `/` and `w`
   stand on this.
 
@@ -279,11 +279,11 @@ picture itself. 0.5.11 ships `NativeImage` (png/jpeg/webp/gif decoded natively),
 `<image>` element, and `OptimizedBuffer.drawImage(…, protocol)` where the protocol is
 `auto | kitty | sixel | blocks` — so the core picks kitty, sixel or half-blocks from its
 own capability answer and composes the placement into the frame it is already writing.
-That takes the four things druk had to get right with it: the serialised write (the Zig
+That takes the four things luoicode had to get right with it: the serialised write (the Zig
 core owns the stream), the DECSC/DECRC wrap, the `q=1` error read and the
 delete-every-image claim on start and exit. `ImageView` is now the caption and one
 element, 540 lines and two dependencies lighter, and sixel terminals are served for free.
-`DRUK_KITTY_IMAGES=1/0` survives as `protocol="kitty"|"blocks"`, and `blocked` — a modal
+`LUOICODE_KITTY_IMAGES=1/0` survives as `protocol="kitty"|"blocks"`, and `blocked` — a modal
 over the image — is that same prop put to `blocks`, since kitty draws over the text rather
 than under it.
 
@@ -306,4 +306,4 @@ Neither is on this list because neither is a straight swap, but both are real:
   diagnostic text and the review marks that `EditorPane` places by hand today.
 - `TextareaOptions.keyBindings` maps keys to a fixed `TextareaAction` set and could take
   some of what `src/app/keyboard.ts` dispatches — but only the actions in that set, which
-  excludes every druk command.
+  excludes every luoicode command.

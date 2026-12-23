@@ -26,7 +26,7 @@ interface Span {
 }
 
 function repo(files: Record<string, string>) {
-  const dir = tempDir('druk-diff-')
+  const dir = tempDir('luoicode-diff-')
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir })
   initRepo(dir)
   for (const [name, content] of Object.entries(files)) {
@@ -354,7 +354,7 @@ test('the palette opens over the diff, and Ctrl+W closes the page', async () => 
 })
 
 test('a long path is cut from the left so the file header stays on screen', async () => {
-  const dir = tempDir('druk-diff-')
+  const dir = tempDir('luoicode-diff-')
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir })
   initRepo(dir)
   const deep =

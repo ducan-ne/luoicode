@@ -45,21 +45,21 @@ export function createWorkspaces(deps: {
 
   const pick = () => {
     if (!open) {
-      return status.say('This druk cannot switch workspaces', 'warn')
+      return status.say('This luoicode cannot switch workspaces', 'warn')
     }
     setPrompt({ entries: entries(), kind: 'workspacePick' })
   }
 
   const openPrompt = () => {
     if (!open) {
-      return status.say('This druk cannot switch workspaces', 'warn')
+      return status.say('This luoicode cannot switch workspaces', 'warn')
     }
     setPrompt({ kind: 'workspaceOpen' })
   }
 
   const switchTo = (dir: string, discardUnsaved = false) => {
     if (!open) {
-      return status.say('This druk cannot switch workspaces', 'warn')
+      return status.say('This luoicode cannot switch workspaces', 'warn')
     }
     const at = resolve(rootDir, expandHome(dir.trim()))
     if (!isDirectory(at)) {
@@ -85,7 +85,7 @@ export function createWorkspaces(deps: {
 
   const pickWorktree = (mode: 'switch' | 'remove') => {
     if (!open && mode === 'switch') {
-      return status.say('This druk cannot switch workspaces', 'warn')
+      return status.say('This luoicode cannot switch workspaces', 'warn')
     }
     const repo = git.activeRepo()
     if (repo === null) {
@@ -107,7 +107,7 @@ export function createWorkspaces(deps: {
 
   const newWorktree = () => {
     if (!open) {
-      return status.say('This druk cannot switch workspaces', 'warn')
+      return status.say('This luoicode cannot switch workspaces', 'warn')
     }
     const repo = git.activeRepo()
     if (repo === null) {

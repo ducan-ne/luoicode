@@ -11,13 +11,13 @@ import { DEFAULT_SCAN_DEPTH } from './repos'
 
 export const CONFIG_FILE = join(
   process.env.XDG_CONFIG_HOME ?? join(os.homedir(), '.config'),
-  'druk',
+  'luoicode',
   'config.json'
 )
 
 export type ConfigScope = 'user' | 'project'
 
-export const PROJECT_CONFIG_DIR = '.druk'
+export const PROJECT_CONFIG_DIR = '.luoicode'
 
 export const projectConfigFile = (rootDir: string): string =>
   join(rootDir, PROJECT_CONFIG_DIR, 'settings.json')

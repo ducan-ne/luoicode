@@ -14,7 +14,7 @@ import type { Harness } from './helpers'
 import { tempDir } from './temp'
 
 function manyFiles(count: number) {
-  const dir = tempDir('druk-tree-')
+  const dir = tempDir('luoicode-tree-')
   for (let i = 0; i < count; i += 1) {
     writeFileSync(
       join(dir, `f${String(i).padStart(3, '0')}.ts`),

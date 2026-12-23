@@ -14,7 +14,7 @@ test('with the status bar off, a message floats and the editor gets the row', as
   expect(t.captureCharFrame()).not.toContain('F1 commands')
 
   await press(t, (input) => input.pressKey('\\', { ctrl: true }))
-  await untilFrame(t, 'needs druk to run inside Rex')
+  await untilFrame(t, 'needs luoicode to run inside Rex')
   const last = t.captureCharFrame().trimEnd().split('\n').at(-1)!
-  expect(last).toContain('needs druk to run inside Rex')
+  expect(last).toContain('needs luoicode to run inside Rex')
 })

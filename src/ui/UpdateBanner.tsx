@@ -39,10 +39,10 @@ export function UpdateBanner(props: UpdateBannerProps) {
         <text
           fg={ui.text}
           bg={ui.panelBg}
-          content={`druk ${props.update.current} is installed, ${props.update.latest} is out.`}
+          content={`luoicode ${props.update.current} is installed, ${props.update.latest} is out.`}
         />
         <text fg={ui.dim} bg={ui.panelBg} content="" />
-        <text fg={ui.accent} bg={ui.panelBg} content="  druk update" />
+        <text fg={ui.accent} bg={ui.panelBg} content="  luoicode upgrade" />
         <text fg={ui.dim} bg={ui.panelBg} content="" />
         <text
           fg={ui.dim}

@@ -4,7 +4,7 @@ import { encodeFrame, Frame, frameReader } from './paneWire'
 const RESTORE =
   '\u001B[?1000l\u001B[?1002l\u001B[?1003l\u001B[?1006l\u001B[<u\u001B[?25h\u001B[0m\u001B[?1049l'
 
-// The process a Rex split runs: a raw tty relayed to the druk that owns the view.
+// The process a Rex split runs: a raw tty relayed to the luoicode that owns the view.
 export async function runPaneClient(socket: string, id: string) {
   const { stdin, stdout } = process
   const size = () => ({ cols: stdout.columns || 80, rows: stdout.rows || 24 })
@@ -51,7 +51,7 @@ export async function runPaneClient(socket: string, id: string) {
     })
     process.on('SIGHUP', () => conn.end())
   } catch {
-    process.stderr.write(`druk pane: cannot reach ${socket}\n`)
+    process.stderr.write(`luoicode pane: cannot reach ${socket}\n`)
     return 1
   }
   return done.promise

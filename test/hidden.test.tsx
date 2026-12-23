@@ -42,7 +42,7 @@ describe('showDotfiles: false', () => {
 })
 
 function ignoredRepo() {
-  const dir = tempDir('druk-ignored-')
+  const dir = tempDir('luoicode-ignored-')
   initRepo(dir)
   writeFileSync(join(dir, '.gitignore'), 'dist\n*.log\n')
   writeFileSync(join(dir, 'a.ts'), 'const a = 1\n')
@@ -97,7 +97,7 @@ describe('respectGitignore: true', () => {
 })
 
 function searchRepo() {
-  const dir = tempDir('druk-searchignore-')
+  const dir = tempDir('luoicode-searchignore-')
   initRepo(dir)
   writeFileSync(join(dir, '.gitignore'), 'generated\n.worktrees\n')
   writeFileSync(join(dir, 'a.ts'), 'const alpha = 1\n')
@@ -124,7 +124,7 @@ describe('project search and the fuzzy picker skip ignored files', () => {
   })
 
   test('outside a repository everything is listed', () => {
-    const dir = tempDir('druk-searchplain-')
+    const dir = tempDir('luoicode-searchplain-')
     writeFileSync(join(dir, '.gitignore'), 'generated\n')
     mkdirSync(join(dir, 'generated'))
     writeFileSync(join(dir, 'generated', 'bundle.js'), 'var alpha = 1\n')
@@ -133,7 +133,7 @@ describe('project search and the fuzzy picker skip ignored files', () => {
 })
 
 function vcsRepo() {
-  const dir = tempDir('druk-vcs-')
+  const dir = tempDir('luoicode-vcs-')
   initRepo(dir)
   writeFileSync(join(dir, 'a.ts'), 'const a = 1\n')
   writeFileSync(join(dir, '.gitignore'), 'dist\n')
@@ -163,7 +163,7 @@ describe('the VCS store is not project content', () => {
   })
 
   test('a file named like a VCS directory is still a file', () => {
-    const dir = tempDir('druk-vcsfile-')
+    const dir = tempDir('luoicode-vcsfile-')
     writeFileSync(join(dir, '.git'), 'gitdir: /elsewhere\n')
     expect(listDir(dir).map((node) => node.name)).toContain('.git')
   })

@@ -44,7 +44,7 @@ describe('decoding a file into a buffer', () => {
   })
 })
 
-describe('opening a file druk has to normalize', () => {
+describe('opening a file luoicode has to normalize', () => {
   test('a CRLF file is not dirty on open, and saving keeps its endings', async () => {
     const dir = fixture({ 'crlf.ts': 'const a = 1\r\nconst b = 2\r\n' })
     const t = await launch(dir)

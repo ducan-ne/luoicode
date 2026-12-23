@@ -13,7 +13,7 @@ import {
 import type { Harness } from './helpers'
 import { changedRepo } from './repo'
 
-const repo = () => changedRepo('druk-diffpage-')
+const repo = () => changedRepo('luoicode-diffpage-')
 
 const tabRow = (t: Harness) => t.captureCharFrame().split('\n')[0]!
 
@@ -48,7 +48,7 @@ test('the page survives switching the sidebar back to the tree', async () => {
 
   await pressTimes(t, 3, (i) => i.pressTab({ shift: true }))
   const frame = t.captureCharFrame()
-  expect(frame).toContain('DRUK-')
+  expect(frame).toContain('LUOICODE-')
   expect(frame).toContain('+ ALPHA')
 })
 

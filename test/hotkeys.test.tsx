@@ -85,7 +85,7 @@ test('every advertised hotkey does something', async () => {
 
   t = await tree()
   await toggleSidebar(t)
-  check('Ctrl+Shift+B sidebar', !frame(t).includes('DRUK-'))
+  check('Ctrl+Shift+B sidebar', !frame(t).includes('LUOICODE-'))
 
   t = await opened()
   await press(t, (i) => i.pressKey('w', { ctrl: true }))
@@ -124,7 +124,7 @@ test('every advertised hotkey does something', async () => {
   t = await opened()
   await pressEscape(t)
   await press(t, (i) => i.pressArrow('down'))
-  check('Esc editor → tree', frame(t).includes('DRUK-'))
+  check('Esc editor → tree', frame(t).includes('LUOICODE-'))
 
   const dirCut = fixture(PROJECT)
   t = await launch(dirCut)

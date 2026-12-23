@@ -32,7 +32,7 @@ function repo() {
 }
 
 function behindWithEdit() {
-  const { origin, clone } = originWithClones('druk-sync-')
+  const { origin, clone } = originWithClones('luoicode-sync-')
 
   const mine = clone('mine')
   writeFileSync(join(mine, 'a.ts'), 'const a = 1\n')

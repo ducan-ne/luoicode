@@ -175,7 +175,7 @@ export function iconFor(
   return theme.file
 }
 
-export const ICON_FALLBACK_ENV = 'DRUK_ICON_FALLBACK'
+export const ICON_FALLBACK_ENV = 'LUOICODE_ICON_FALLBACK'
 
 const CONSOLE_TERM = /^(dumb|linux|vt\d|ansi|xterm-mono)/u
 

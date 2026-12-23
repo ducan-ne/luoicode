@@ -12,7 +12,7 @@ import { git as run, initRepo } from './repo'
 import { tempDir } from './temp'
 
 function repo() {
-  const dir = tempDir('druk-controller-')
+  const dir = tempDir('luoicode-controller-')
   initRepo(dir, 'trunk')
   const git = (...args: string[]) =>
     run(dir, ...args)

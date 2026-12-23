@@ -22,14 +22,14 @@ const openOne = (file: string, config: Partial<Config> = {}) =>
 
 const tabBar = (t: Harness) => t.captureCharFrame().split('\n')[0]!
 
-describe('druk <file>', () => {
+describe('luoicode <file>', () => {
   test('opens that file with the sidebar out of the way', async () => {
     const dir = fixture(PROJECT)
     const t = await openOne(join(dir, 'two.ts'))
 
     expect(t.captureCharFrame()).toContain('const two = 2')
     expect(tabBar(t)).toContain('two.ts')
-    expect(t.captureCharFrame()).not.toContain('DRUK-')
+    expect(t.captureCharFrame()).not.toContain('LUOICODE-')
     expect(t.captureCharFrame()).not.toContain('one.ts')
   })
 
@@ -45,7 +45,7 @@ describe('druk <file>', () => {
     const t = await openOne(join(dir, 'two.ts'))
     expect(tabBar(t)).toContain('two.ts')
     expect(tabBar(t)).not.toContain('one.ts')
-    expect(t.captureCharFrame()).not.toContain('DRUK-')
+    expect(t.captureCharFrame()).not.toContain('LUOICODE-')
   })
 
   test('and it does not write that layout back over the folder’s own', async () => {
@@ -80,16 +80,16 @@ describe('druk <file>', () => {
   test('Ctrl+Shift+B still brings the tree in when you want it', async () => {
     const dir = fixture(PROJECT)
     const t = await openOne(join(dir, 'two.ts'))
-    expect(t.captureCharFrame()).not.toContain('DRUK-')
+    expect(t.captureCharFrame()).not.toContain('LUOICODE-')
 
     await toggleSidebar(t)
     await settle(t)
     const frame = t.captureCharFrame()
-    expect(frame).toContain('DRUK-')
+    expect(frame).toContain('LUOICODE-')
     expect(frame).toContain('one.ts')
   })
 
-  test('a file druk cannot display says so instead of opening blank', async () => {
+  test('a file luoicode cannot display says so instead of opening blank', async () => {
     const dir = fixture(PROJECT)
     const blob = join(dir, 'blob.bin')
     writeFileSync(blob, Buffer.from([0, 1, 2, 0]))
@@ -150,7 +150,7 @@ describe('druk <file>', () => {
 })
 
 function run(args: string[]) {
-  const home = tempDir('druk-home-')
+  const home = tempDir('luoicode-home-')
   const proc = Bun.spawnSync([process.execPath, 'src/index.tsx', ...args], {
     cwd: process.cwd(),
     env: { ...process.env, XDG_CONFIG_HOME: home },

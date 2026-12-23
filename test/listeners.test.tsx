@@ -15,7 +15,7 @@ import {
 import type { Harness } from './helpers'
 import { changedRepo } from './repo'
 
-const repo = () => changedRepo('druk-listeners-')
+const repo = () => changedRepo('luoicode-listeners-')
 
 const counts = (t: Harness) => ({
   keypress: t.renderer.keyInput.listenerCount('keypress'),

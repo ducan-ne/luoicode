@@ -17,7 +17,7 @@ import { initRepo } from './repo'
 import { tempDir } from './temp'
 
 function repo(...branches: string[]) {
-  const dir = tempDir('druk-branch-')
+  const dir = tempDir('luoicode-branch-')
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir })
   initRepo(dir)
   writeFileSync(join(dir, 'a.ts'), 'one\n')
@@ -56,7 +56,7 @@ test('listBranches marks the current branch and reads upstreams', () => {
     ])
   )
 
-  const bare = tempDir('druk-bare-')
+  const bare = tempDir('luoicode-bare-')
   execFileSync('git', ['init', '-q', '--bare', bare])
   execFileSync('git', ['remote', 'add', 'origin', bare], { cwd: dir })
   execFileSync('git', ['push', '-q', '--set-upstream', 'origin', 'main'], {

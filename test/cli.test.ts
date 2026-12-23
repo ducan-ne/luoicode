@@ -9,7 +9,7 @@ describe('flags', () => {
   })
 
   test('--help prints usage', () => {
-    expect(flagOutput('--help')).toContain('Usage: druk [path]')
+    expect(flagOutput('--help')).toContain('Usage: luoicode [path]')
     expect(flagOutput('-h')).toBe(flagOutput('--help')!)
   })
 

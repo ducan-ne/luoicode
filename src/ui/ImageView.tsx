@@ -18,7 +18,7 @@ interface ImageViewProps {
 
 // The core picks kitty, sixel or half-blocks from the terminal's own answer; this overrides it.
 const forced = (): ImageRenderProtocol => {
-  const env = process.env.DRUK_KITTY_IMAGES
+  const env = process.env.LUOICODE_KITTY_IMAGES
   if (env === '1') {
     return 'kitty'
   }

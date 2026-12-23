@@ -7,7 +7,7 @@ export const OTHER = 'block:other'
 
 // A Rex server reduced to the handshake, a view and one event.
 export function fakeRex() {
-  const socket = join(tempDir('druk-rex-'), 'server.sock')
+  const socket = join(tempDir('luoicode-rex-'), 'server.sock')
   let focused = ME
   let attached = 0
   const requests: { method: string; payload: Record<string, unknown> }[] = []

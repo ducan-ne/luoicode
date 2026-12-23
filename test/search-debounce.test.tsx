@@ -8,7 +8,7 @@ import type { Harness } from './helpers'
 import { tempDir } from './temp'
 
 function corpus(count: number) {
-  const dir = tempDir('druk-corpus-')
+  const dir = tempDir('luoicode-corpus-')
   for (let i = 0; i < count; i += 1) {
     const sub = join(dir, `pkg${i % 40}`)
     mkdirSync(sub, { recursive: true })

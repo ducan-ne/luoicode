@@ -1,6 +1,6 @@
 # Architecture
 
-druk is a Solid app rendered to the terminal by [OpenTUI](https://github.com/anomalyco/opentui).
+luoicode is a Solid app rendered to the terminal by [OpenTUI](https://github.com/anomalyco/opentui).
 OpenTUI supplies the hard parts — layout, the editable text buffer (undo/redo, selection,
 grapheme handling) and mouse hit-testing; `@pierre/highlights` supplies the syntax
 lexers. This repo is the wiring
@@ -13,15 +13,11 @@ src/
   assets.d.ts        types for `with { type: 'file' }` imports
 build.ts             compiles a standalone binary per platform (Bun.build + Solid plugin)
 extensions/             the market: one folder per extension, served raw from main  ← extensions
-  index.json         generated catalog (`bun run extensions`) — what druk fetches
+  index.json         generated catalog (`bun run extensions`) — what luoicode fetches
   <id>/extension.json   themes and icon themes, as data
-bin/druk.js          npm launcher: runs the binary, fetching it first if it is missing
-bin/binary.mjs       finds or downloads the platform binary from the GitHub release
-bin/postinstall.mjs  fetches it at install time, so the first run does not have to
-install              curl | bash installer, served at druk.sh/install
+install              curl | bash installer, served raw from main
 scripts/
-  release.ts         stages the npm package + release archives from dist/
-  formula.ts         Homebrew formula for the current version's archives
+  release.ts         builds, archives and publishes a GitHub release
   app/
     Root.tsx         the workspace host: <App/> on the open folder, remounted on
                      another one — every controller is built from `rootDir` once,
@@ -35,7 +31,7 @@ scripts/
     workspace.ts     buffers + tabs: open/close/save, disk sync, session persistence
     workspaces.ts    which folders the switcher offers, and the checks before one
                      replaces the open workspace (Root.tsx does the replacing)
-    rex.ts           the Rex session druk runs in: attach, and focus leaving its block
+    rex.ts           the Rex session luoicode runs in: attach, and focus leaving its block
     rexPanes.tsx     Open file to the side: the Rex split, and a second renderer
                      per pane, sharing the main one's native Context, with <App/> on it
     shared.ts        SharedProject, what every side pane's <App/> draws from, and the
@@ -72,8 +68,8 @@ scripts/
     types.ts         shared app types (FileBuffer, Prompt, Conflict…)
   core/
     cli.ts           argv -> project directory + optional single file
-    config.ts        settings in two layers: ~/.config/druk/config.json, with
-                     <project>/.druk/settings.json overriding it key by key
+    config.ts        settings in two layers: ~/.config/luoicode/config.json, with
+                     <project>/.luoicode/settings.json overriding it key by key
     format.ts        format on save: extension -> user command ({} or an appended path)
     fs.ts            file listing, read/write, binary guard, directory watcher
     idleGc.ts        one full collection once the frames and the CPU have gone quiet
@@ -106,15 +102,15 @@ scripts/
     session.ts       per-project open tabs + expanded folders, keyed by path
     update.ts        startup npm version check (best-effort, opt-out)
     market.ts        the extension catalog: fetch, cache, validate-then-write
-    upgrade.ts       `druk update`: which install is running, and how to upgrade it
+    upgrade.ts       `luoicode update`: which install is running, and how to upgrade it
     warnings.ts      the runtime's warnings to the log rather than over the frame (#100)
     assets.ts        pins OpenTUI's asset lookup; stages the native library (side-effect import)
   languages/
-    index.ts         the nine languages druk serves: extensions, label, lexer
-    highlight.ts     pierre's tokens → druk's groups → non-overlapping segments, and the
+    index.ts         the nine languages luoicode serves: extensions, label, lexer
+    highlight.ts     pierre's tokens → luoicode's groups → non-overlapping segments, and the
                      tree-sitter-shaped client OpenTUI's `<markdown>`/`<code>` ask
   lsp/
-    protocol.ts      the slice of LSP druk speaks, hand-written (a dozen shapes)
+    protocol.ts      the slice of LSP luoicode speaks, hand-written (a dozen shapes)
     transport.ts     JSON-RPC stdio framing (Content-Length frames over Buffers)
     client.ts        one language server: spawn, handshake, document sync, dispose
     completion.ts    the pure half of autocomplete: normalize, fuzzy filter, snippet
@@ -131,9 +127,9 @@ scripts/
                      and `rexEnv`, the REX_* variables a Rex pane is started with
     paneWire.ts      the frames a side pane's socket carries (hello, input,
                      resize, output, exit)
-    paneClient.ts    `druk pane <socket> <id>`: the process a Rex split runs,
-                     relaying its raw tty to the druk that owns the view
-    paneServer.ts    that druk's end: a socket per side pane as an input stream,
+    paneClient.ts    `luoicode pane <socket> <id>`: the process a Rex split runs,
+                     relaying its raw tty to the luoicode that owns the view
+    paneServer.ts    that luoicode's end: a socket per side pane as an input stream,
                      an output stream and a size
   extensions/
     index.ts         discovery: manifests → registered contributions  ← extensions
@@ -251,17 +247,17 @@ answer wins, because list order cannot say which of them answers what.
 **`settings` is the server's own configuration, passed through unvalidated.** It
 is given both ways the protocol offers — answered to every `workspace/configuration`
 item and pushed once as `didChangeConfiguration` after the handshake — because
-servers differ in which they read. druk declares `workspace.configuration` for
+servers differ in which they read. luoicode declares `workspace.configuration` for
 this reason alone; without it a server never asks, and one whose entire behaviour
 is configured does nothing at all. `workspace/diagnostic/refresh` is the other
 half — a pull server that watches a config file says its answers went stale that
-way, and druk re-pulls every document it holds.
+way, and luoicode re-pulls every document it holds.
 
 ### Add an extension contribution kind
 
 An extension is a JSON manifest — `extension.json` in a folder under
-`$XDG_CONFIG_HOME/druk/extensions/`, `<name>.json` for a one-file extension, and the same
-two shapes under `<project>/.druk/extensions/`. It contributes themes, icon themes and
+`$XDG_CONFIG_HOME/luoicode/extensions/`, `<name>.json` for a one-file extension, and the same
+two shapes under `<project>/.luoicode/extensions/`. It contributes themes, icon themes and
 language servers, and nothing else: manifests are data, so installing one executes
 nothing, and `bun build --compile` embeds only what it can see at build time — a
 extension is by definition not that, which is why there is no code entry point to load.
@@ -294,7 +290,7 @@ Two rules the existing three follow:
 `extensions/` in this repository *is* the market: one folder per extension, a generated
 `extensions/index.json` beside them, served raw from `main`. A merged pull request is
 installable immediately, which is the whole reason the content lives there rather
-than in `src/` — druk ships two themes, one icon theme and no language servers, and
+than in `src/` — luoicode ships two themes, one icon theme and no language servers, and
 everything else it used to carry is an extension under that folder.
 
 Five things hold it together:
@@ -306,7 +302,7 @@ Five things hold it together:
 - **Fetch, then ask, then write.** [`core/market.ts`](src/core/market.ts) validates
   a manifest with `parseManifest` — the editor's own check — before it is written,
   and `app/market.ts` raises the confirm only once the manifest is in hand, so the
-  prompt names the commands the extension will actually have druk spawn. That is the
+  prompt names the commands the extension will actually have luoicode spawn. That is the
   one part of a manifest that is not inert: installing runs nothing, but a language
   server is a program the next matching file will start.
 - **Stricter at install than at load.** `loadExtensions` lets an extension keep its good
@@ -314,7 +310,7 @@ Five things hold it together:
   problem, because a market manifest is validated before it is merged
   (`test/extensions-repo.test.ts`) and anything wrong with one arriving over the wire
   means the registry served something other than what was reviewed.
-- **The catalog is cached and best-effort.** `$XDG_CACHE_HOME/druk/market.json`,
+- **The catalog is cached and best-effort.** `$XDG_CACHE_HOME/luoicode/market.json`,
   read synchronously at startup so the palette has a market before any request, and
   refreshed after thirty minutes — the market is a folder on `main`, so an extension
   merged today is live today and a long cache is a launch that cannot offer it. The
@@ -337,8 +333,8 @@ how the page knows the row is overridden by the project and can reset it.
 
 ### Settings in two layers
 
-`~/.config/druk/config.json` holds every setting and is rewritten whole;
-`<project>/.druk/settings.json` holds only what that project overrides, and wins.
+`~/.config/luoicode/config.json` holds every setting and is rewritten whole;
+`<project>/.luoicode/settings.json` holds only what that project overrides, and wins.
 `resolveConfig` merges them into the store the rest of the editor reads
 (`settings.config`), while `settings.scope()` decides which file the page shows and
 writes — `view()` is that scope's own value, `config` is what is in force. The three
@@ -531,13 +527,13 @@ is just a diff against the empty tree.
   the caret instead would retarget the cursor. The drag therefore synthesizes the one
   input the buffer accepts, a wheel event whose `delta` is in rows, aimed at
   coordinates inside the textarea so `ignoreScrollOutsideBounds` does not drop it.
-- **Single-file mode is a different entry state, not a mode flag.** `druk file.ts` passes
+- **Single-file mode is a different entry state, not a mode flag.** `luoicode file.ts` passes
   `openFile` to `App`, which then builds its initial state from that one file instead of
   from `loadSession` — one tab, no expanded folders, sidebar hidden — and skips
   `saveSession` entirely. Skipping the write is the part worth keeping: the folder's own
   layout is not this invocation's to overwrite with a one-tab, no-sidebar session. Nothing
   else in the app branches on it; `Ctrl+B`, the tree, search and git all work normally
-  because `rootDir` is still a real directory. `druk diffs` is the same entry state
+  because `rootDir` is still a real directory. `luoicode diffs` is the same entry state
   with no file at all (`diffs` on `App`, `restoreWorkspace`'s `empty`, `transient` on
   `createWorkspace`) and the changes page opened on mount.
 - **One move function, because a folder move invalidates paths in bulk.** `movePath` in
@@ -599,7 +595,7 @@ is just a diff against the empty tree.
   iterates `buffers`.
 - **The editor-slot pages are tabs, and their ids are not paths.** Settings, the LSP
   status page, the changes page, an opened commit and the comparison detail all sit in
-  `workspace.views()` as `druk://<kind>` (`pageId`/`pageKindOf`), so the strip, Ctrl+←/→,
+  `workspace.views()` as `luoicode://<kind>` (`pageId`/`pageKindOf`), so the strip, Ctrl+←/→,
   Ctrl+W and the visit history need to know nothing about them. One kind is one tab.
   Two consequences are load-bearing: `activePath()` keeps naming the file *under* the
   page rather than going null — the editor holds its buffer, cursor, vim mode and undo
@@ -612,7 +608,7 @@ is just a diff against the empty tree.
 
 - **The viewer is one `<image>`.** The core decodes the file and draws it as kitty
   graphics, sixel or half-block cells, picking from the terminal's own answer and
-  composing the placement into the frame it already writes. druk supplies the path, the
+  composing the placement into the frame it already writes. luoicode supplies the path, the
   caption and a `protocol` override; everything the old viewer did by hand — decoding,
   the `▀` cell painting, the escape sequences and their error handling — is the core's.
   There is no `<text>` per cell in it either way: that would be cols×rows renderables,
@@ -726,29 +722,29 @@ is just a diff against the empty tree.
   `onCleanup` fires far too late and the timer throws from outside any handler.
 - **The review talks to nothing.** It reads and writes one file and draws it. There is
   no forge client, no token and no request: a review is what the person reading the code
-  and the agent sharing `review.json` have said to each other. druk did fetch pull-request
+  and the agent sharing `review.json` have said to each other. luoicode did fetch pull-request
   comments once, and the feature was removed rather than left switched off — every path
   that could reach a network from the review is gone with it.
 - **Review notes live beside the config, not in the project.** `review.json` next to
   `sessions.json`, keyed by project path, for the same reason sessions are: a draft
-  remark is personal scratch, and a `.druk/` file would land in somebody's commit the
+  remark is personal scratch, and a `.luoicode/` file would land in somebody's commit the
   first time they staged everything.
 - **A thread is a list of notes, not a note with a list in it.** An answer is a whole
   note carrying the answered one's id in `parent`, so every writer only ever *appends*
-  — which is what makes a conversation safe between druk and the agent editing the same
+  — which is what makes a conversation safe between luoicode and the agent editing the same
   file. The merge rule the store is built on ("the file's copy wins for an id both sides
-  hold, because druk never changes a note after creating it") survives threads only
+  hold, because luoicode never changes a note after creating it") survives threads only
   because of that; a `replies` array on the note would mean two writers editing one
   record, and one of them losing.
-- **Network.** druk makes two kinds of request, both at startup and both
+- **Network.** luoicode makes two kinds of request, both at startup and both
   best-effort (2.5s timeout, failures ignored): one npm registry lookup for a newer
-  druk, disabled by `checkUpdates: false`, and the extension market's `index.json`,
+  luoicode, disabled by `checkUpdates: false`, and the extension market's `index.json`,
   disabled by `extensionUpdates: false` and cached for thirty minutes in between. When that
   catalog names a newer version of an installed market extension, its manifest is
   fetched and applied in the same pass — an update is not a new install, so it is not
   asked about. Everything
   after that is a fetch someone asked for — a manifest, because an extension is being
-  installed. druk runs no git command that talks to a
+  installed. luoicode runs no git command that talks to a
   remote, which is also what
   keeps a credential prompt from ever opening `/dev/tty` behind the alt-screen and
   freezing the single render thread.
@@ -760,7 +756,7 @@ is just a diff against the empty tree.
   to a *fresh* temp file every launch — and macOS validates the signature of a file it
   has never seen: ~250ms, against ~3ms for a known one. `core/assets.ts` therefore
   copies OpenTUI's own embedded library (found via `Bun.embeddedFiles`, keyed by its
-  content-hashed name) to `~/.cache/druk/native/…` and points `OTUI_ASSET_ROOT` there;
+  content-hashed name) to `~/.cache/luoicode/native/…` and points `OTUI_ASSET_ROOT` there;
   the first launch on a new build still takes the slow path and stages in the
   background. Two ordering rules keep it working: the staging is fully synchronous,
   and the app lives behind the dynamic import in `index.tsx` — bundled statically,
@@ -776,7 +772,7 @@ is just a diff against the empty tree.
   imports `@opentui/core-linux-<arch>` or its `-musl` sibling from a branch on
   `OPENTUI_LIBC`, and `bun install` keeps both packages on a glibc machine — only the
   musl one declares `libc` — so the bundler embeds both under content-hashed names
-  that say nothing about which is which. Taking the first (druk 1.12.0) staged the
+  that say nothing about which is which. Taking the first (luoicode 1.12.0) staged the
   musl library under the glibc key on every Linux install: the first launch worked,
   and every launch after it died in dlopen with `invalid ELF header`, because glibc's
   `/lib/<triple>/libc.so` is a linker script rather than an ELF. `forLibc` in
@@ -802,7 +798,7 @@ is just a diff against the empty tree.
   `preventDefault()`.
 - **Conflicts.** Each buffer records the disk mtime it was last in sync with; saving over
   a file that changed underneath prompts instead of clobbering.
-- **LSP servers are the user's, not druk's.** `src/lsp` spawns whatever
+- **LSP servers are the user's, not luoicode's.** `src/lsp` spawns whatever
   `typescript-language-server`, `gopls`, … is on PATH (`lspServers` in the config
   overrides or disables per server; the settings page flips the same keys); a missing
   one is reported once in the status bar and that is all. Documents sync as full text —
@@ -842,7 +838,7 @@ is just a diff against the empty tree.
   root, then the aliases `core/imports.ts` reads out of `tsconfig.json` /
   `jsconfig.json` — and asks the server only when none of that places the
   specifier. That order is what keeps a relative import working with LSP off,
-  while `@/thing`, a bare package and an alias declared somewhere druk does not
+  while `@/thing`, a bare package and an alias declared somewhere luoicode does not
   read still land: the server resolves those the way the project's own toolchain
   does. All of them jump through `navigation.open`, which drops any page over the
   editor slot and skips the goto when the file refused to open — a goto sent

@@ -61,7 +61,7 @@ describe('files', () => {
   })
 
   test('a change names the file it touched', async () => {
-    const dir = tempDir('druk-paths-')
+    const dir = tempDir('luoicode-paths-')
     const seen: Changed[] = []
     const stop = watchTree(dir, (changed) => seen.push(changed))
     try {
@@ -77,7 +77,7 @@ describe('files', () => {
   })
 
   test('an install is reported as a dependency change, and a source edit is not', async () => {
-    const dir = tempDir('druk-deps-')
+    const dir = tempDir('luoicode-deps-')
     const seen: Changed[] = []
     const stop = watchTree(dir, (changed) => seen.push(changed))
     try {
@@ -106,7 +106,7 @@ describe('files', () => {
   })
 
   test('a watcher error is not thrown at the process', () => {
-    const dir = tempDir('druk-watch-')
+    const dir = tempDir('luoicode-watch-')
     const watcher = watchPath(dir, { recursive: true }, () => {})
     try {
       expect(() =>
@@ -204,7 +204,7 @@ describe('registries', () => {
 })
 
 test('an atomic write leaves no partial file and no temp behind', () => {
-  const dir = tempDir('druk-atomic-')
+  const dir = tempDir('luoicode-atomic-')
   const file = join(dir, 'nested', 'config.json')
 
   writeAtomic(file, '{"a":1}')
@@ -235,6 +235,6 @@ test('broad roots are not scanned for nested repositories', () => {
   const fsRoot = parse(process.cwd()).root
   expect(isBroadRoot(homedir())).toBe(true)
   expect(isBroadRoot(fsRoot)).toBe(true)
-  expect(isBroadRoot(tempDir('druk-narrow-'))).toBe(false)
+  expect(isBroadRoot(tempDir('luoicode-narrow-'))).toBe(false)
   expect(discoverRepos(fsRoot)).toEqual([])
 })

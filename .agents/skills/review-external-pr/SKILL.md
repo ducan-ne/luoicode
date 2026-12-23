@@ -1,11 +1,11 @@
 ---
 name: review-external-pr
-description: Review a pull request from an outside collaborator on druk — decide whether it is wanted, check it is safe to even run, verify it breaks nothing, review the code, and push fixes to the contributor's branch. Use when the user says "review PR N", "look at this contributor's PR", "someone opened a PR", or hands over a github.com/letstri/druk/pull link.
+description: Review a pull request from an outside collaborator on luoicode — decide whether it is wanted, check it is safe to even run, verify it breaks nothing, review the code, and push fixes to the contributor's branch. Use when the user says "review PR N", "look at this contributor's PR", "someone opened a PR", or hands over a github.com/ducan-ne/luoicode/pull link.
 ---
 
 # Reviewing an outside collaborator's PR
 
-Repo: `letstri/druk`. Outside contributors are people with no write access, so their
+Repo: `ducan-ne/luoicode`. Outside contributors are people with no write access, so their
 branch lives on a fork and their code is **untrusted input** until read.
 
 Run the gates in order. A gate that fails stops the review — report the verdict and
@@ -38,10 +38,10 @@ Read the whole diff. Stop and report to the user if it touches:
 - network calls, `child_process`/`Bun.spawn`, `eval`, base64 or hex blobs, minified or
   obfuscated lines, a file whose diff is one enormous line
 - anything reading `process.env`, `~/.ssh`, `~/.config`, tokens, or the user's config
-  outside druk's own `XDG_CONFIG_HOME` paths
+  outside luoicode's own `XDG_CONFIG_HOME` paths
 
 Also check provenance: does a large chunk look copied from another project (different
-naming style, foreign license header)? druk ships as a binary — an incompatible license
+naming style, foreign license header)? luoicode ships as a binary — an incompatible license
 in the tree is a real problem.
 
 Note `authorAssociation` and `maintainerCanModify` now; gate 6 needs the second one.
@@ -52,7 +52,7 @@ Answer with evidence, not vibes:
 
 - Is there a linked issue, or did a maintainer ask for this? `gh pr view N --json body`
   plus `gh issue list --search "<topic>"`.
-- Does druk already do this? `src/app/commands.ts` is the feature index; `AGENTS.md`'s
+- Does luoicode already do this? `src/app/commands.ts` is the feature index; `AGENTS.md`'s
   "What this project is" is the shipped-feature list. Grep before believing it's new.
 - Is it a fix for a bug that reproduces? Reproduce it on `origin/main` first — a fix for
   a bug you cannot reproduce is a change with no reason.
@@ -65,10 +65,10 @@ stop here and draft the decline: one sentence on the reason, thank them, no lect
 Only for feature PRs. Reject-worthy shapes:
 
 - It belongs in the user's shell, tmux, or their language server, not in the editor.
-- It needs a runtime dependency users would have to install — druk is one self-contained
+- It needs a runtime dependency users would have to install — luoicode is one self-contained
   binary (`AGENTS.md` → Shipping).
 - It adds a dependency for something the stdlib or OpenTUI already does (`AGENTS.md` → Scope).
-- It only works on one platform, or only in one terminal emulator. druk ships five
+- It only works on one platform, or only in one terminal emulator. luoicode ships five
   targets; check `build.ts` targets before accepting a platform-specific path.
 - It costs startup time or binary size out of proportion to its use — `index.tsx` keeping
   the app behind a dynamic import exists for ~250ms; don't spend it back carelessly.
@@ -108,11 +108,11 @@ Beyond the suite, check by hand what the suite cannot:
   wrong. Write the missing test (`test/helpers.tsx` renders the real app off-screen).
 - Regressions in adjacent features that share the touched controller.
 - Config/session compatibility: does an existing `config.json`, project
-  `.druk/settings.json`, or restored session still load?
+  `.luoicode/settings.json`, or restored session still load?
 - Keybinding collisions (`src/app/keymap.ts` `BINDABLE`) and command-id collisions.
 - Build reality: assets must be static `with { type: 'file' }` imports, or the binary
   ships without them. If the PR touches assets, grammars, or `index.tsx`, run
-  `bun run build` and launch `./dist/*/druk .`, not just the tests.
+  `bun run build` and launch `./dist/*/luoicode .`, not just the tests.
 - The one-way dependency rule: `ui/`, `core/`, `languages/`, `themes/`, `editor/`, `lsp/`
   must not import from `app/`.
 
@@ -150,7 +150,7 @@ it). If it's false, say so and fall back to comments.
 Push from the worktree, never the user's checkout:
 
 ```bash
-git push "https://github.com/<fork-owner>/druk.git" HEAD:<their-branch>
+git push "https://github.com/<fork-owner>/luoicode.git" HEAD:<their-branch>
 ```
 
 Before pushing, always:

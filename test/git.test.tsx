@@ -21,7 +21,7 @@ import { initRepo } from './repo'
 import { tempDir } from './temp'
 
 function repo(committed: string) {
-  const dir = tempDir('druk-git-')
+  const dir = tempDir('luoicode-git-')
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir })
   initRepo(dir)
   writeFileSync(join(dir, 'a.ts'), committed)
@@ -216,7 +216,7 @@ test('known git failures are named in terms of what to do next', () => {
     ],
     [
       "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
-      "No stored credentials for the remote — druk can't prompt for them",
+      "No stored credentials for the remote — luoicode can't prompt for them",
     ],
     [
       'git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.',

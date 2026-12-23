@@ -30,3 +30,10 @@ The image viewer decodes PNG with `fast-png` 8.0.0 (MIT) and JPEG with `jpeg-js`
 
 - <https://github.com/image-js/fast-png>
 - <https://github.com/jpeg-js/jpeg-js>
+
+## Shipped language servers
+
+Compiled into the binaries under `servers/`, each MIT licensed:
+`vscode-langservers-extracted` 4.10.0 (<https://github.com/hrsh7th/vscode-langservers-extracted>),
+`bash-language-server` 5.8.1 (<https://github.com/bash-lsp/bash-language-server>), with
+`web-tree-sitter`, `tree-sitter-bash` and `@one-ini/wasm`.

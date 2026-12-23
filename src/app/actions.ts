@@ -1168,7 +1168,10 @@ export function createCommands(ctx: AppContext) {
     uninstallServer: (id: string) => {
       const target = ctx.lsp.removable(id)
       if (!target) {
-        return say(`${id}: druk did not install it — nothing to remove`, 'warn')
+        return say(
+          `${id}: luoicode did not install it — nothing to remove`,
+          'warn'
+        )
       }
       ctx.prompts.setPrompt({
         id,

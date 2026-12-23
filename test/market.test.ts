@@ -66,7 +66,7 @@ const serving = (
     )
   }) as Fetcher
 
-const temp = (name: string) => tempDir(`druk-${name}-`)
+const temp = (name: string) => tempDir(`luoicode-${name}-`)
 
 test('a malformed catalog row is dropped, not fatal', () => {
   const parsed = parseCatalog({
@@ -108,7 +108,7 @@ test('a registry that answers with nothing usable leaves no catalog', async () =
   ).toBeNull()
 })
 
-test("druk's own registry is the default, and it is https", () => {
+test("luoicode's own registry is the default, and it is https", () => {
   expect(MARKET_URL.startsWith('https://')).toBe(true)
   expect(MARKET_URL.endsWith('/')).toBe(true)
 })
@@ -123,7 +123,7 @@ test('a manifest is fetched from <registry><id>/extension.json and validated', a
   expect(result.ok && result.extension.themes[0]?.id).toBe('ocean')
 })
 
-test('a manifest druk would reject is refused before anything is written', async () => {
+test('a manifest luoicode would reject is refused before anything is written', async () => {
   for (const body of [
     { id: 'ocean' },
     { ...MANIFEST, id: 'other' },

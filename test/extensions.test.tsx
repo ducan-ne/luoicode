@@ -116,7 +116,7 @@ test('what an extension is comes from what it contributes, never from a field', 
   ).toEqual(['icons'])
 })
 
-test('a manifest of languages and servers contributes nothing druk can use', () => {
+test('a manifest of languages and servers contributes nothing luoicode can use', () => {
   const { extension, problems } = parseManifest(
     {
       id: 'nim',
@@ -128,7 +128,7 @@ test('a manifest of languages and servers contributes nothing druk can use', () 
     '/l.json'
   )
   expect(extension?.categories).toEqual([])
-  expect(problems[0]?.reason).toContain('contributes nothing druk can use')
+  expect(problems[0]?.reason).toContain('contributes nothing luoicode can use')
 })
 
 test('a project carries its own extensions', () => {
@@ -460,7 +460,7 @@ test("the panel is behind the strip's ⋯, beside files and git", async () => {
   expect(panel.split('\n')[0]).toContain('Ext')
 })
 
-test('every icon glyph druk ships is one cell wide', () => {
+test('every icon glyph luoicode ships is one cell wide', () => {
   for (const theme of ['unicode']) {
     for (const name of [
       'a.ts',

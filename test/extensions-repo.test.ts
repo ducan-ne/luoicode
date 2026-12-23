@@ -19,7 +19,7 @@ const themes = market.flatMap((extension) =>
   extension.themes.map((entry) => ({ ...entry, from: extension.id }))
 )
 
-test('every manifest in the market is one druk can use', () => {
+test('every manifest in the market is one luoicode can use', () => {
   expect(market.map((extension) => extension.id)).toEqual(marketIds())
   expect(market.every((extension) => extension.version !== '0.0.0')).toBe(true)
   expect(market.every((extension) => extension.description.length > 0)).toBe(

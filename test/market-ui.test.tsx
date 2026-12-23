@@ -106,7 +106,7 @@ beforeEach(() => {
 afterEach(() => {
   globalThis.fetch = realFetch
   rmSync(EXTENSIONS_DIR, { force: true, recursive: true })
-  rmSync(join(process.env.XDG_CACHE_HOME!, 'druk', 'market.json'), {
+  rmSync(join(process.env.XDG_CACHE_HOME!, 'luoicode', 'market.json'), {
     force: true,
   })
   // The registries are module state; an extension left registered leaks into the next test.
@@ -200,7 +200,7 @@ test('the panel lists the whole market, not only what was searched for', async (
   expect(t.captureCharFrame()).toContain('AVAILABLE')
 })
 test('opening the panel refetches a catalog the cache still calls fresh', async () => {
-  const cache = join(process.env.XDG_CACHE_HOME!, 'druk', 'market.json')
+  const cache = join(process.env.XDG_CACHE_HOME!, 'luoicode', 'market.json')
   mkdirSync(join(cache, '..'), { recursive: true })
   writeFileSync(cache, JSON.stringify({ at: Date.now(), extensions: [] }))
 

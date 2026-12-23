@@ -1,13 +1,13 @@
 # AGENTS.md
 
-Instructions for AI agents working on **druk**, a terminal code editor.
+Instructions for AI agents working on **luoicode**, a terminal code editor.
 
 `CLAUDE.md` is a symlink to this file — keep everything in here.
 
 ## What this project is
 
 A TUI code editor built on [OpenTUI](https://github.com/anomalyco/opentui) (Solid
-reconciler on a native Zig core). Shipped as a standalone binary — npm, Homebrew, a curl
+reconciler on a native Zig core). Shipped as a standalone binary — GitHub releases, a curl
 installer — and run as a CLI.
 
 Features: a status bar that is off by default (`statusBar`, settings → Appearance —
@@ -40,7 +40,7 @@ and a path outside the project has no relative form so it copies absolute and sa
 reveal a file in the desktop's file manager (palette → File → Reveal in Finder — File
 Explorer on Windows, and the containing folder through `xdg-open` on Linux, which has
 no way to select a file; `revealInFileManager` in `src/core/browser.ts`, stopped by
-`DRUK_BROWSER=off` as the browser is), a right-click menu on a tree row and on a tab
+`LUOICODE_BROWSER=off` as the browser is), a right-click menu on a tree row and on a tab
 (`ContextMenu` in `src/ui/ContextMenu.tsx`, held as `overlays.menu()` so the keymap
 stands down while it is up; `treeMenu`/`tabMenu` in `src/app/contextMenu.ts` list
 *command ids*, so each item is the palette's own label, chord and action — the
@@ -99,8 +99,8 @@ no symbols, and the status bar says so. Past 1 MiB it is also read-only, since
 `EditBuffer.getText` reads back the first megabyte only — the file's own text stays the
 document, editing keys and paste are refused, and a save cannot truncate it
 (OPENTUI-TRADEOFFS.md A20) —
-`druk git [path]` (`LAUNCH_MODES` in `src/core/cli.ts`), which opens on the
-source-control panel with no tabs restored, as `druk diffs` opens on the changes —
+`luoicode git [path]` (`LAUNCH_MODES` in `src/core/cli.ts`), which opens on the
+source-control panel with no tabs restored, as `luoicode diffs` opens on the changes —
 a quick look at the row under the tree's cursor that opens no
 tab at all (Space in the tree, palette → View → Preview file — the file over the
 editor slot, syntax-coloured, following the cursor as ↑↓ walks the tree and paging
@@ -267,10 +267,10 @@ the refs pointing at each commit (`(HEAD -> main, origin/main)`, which is where 
 and remote branch labels come from) and the author and date where the terminal is wide
 enough; ↑↓ walks it, stepping over the rows that are only git's connector art, and
 Enter opens the commit on the page the sync sections already use. The lanes are
-`git log --graph`'s own output rather than lanes druk assigns: git already answers
+`git log --graph`'s own output rather than lanes luoicode assigns: git already answers
 this question, and the row is split at the first unit separator of the format, what
 comes before it being the art and what follows the commit's fields
-(`commitGraph` in `src/core/git.ts`). What druk does to that art is draw it:
+(`commitGraph` in `src/core/git.ts`). What luoicode does to that art is draw it:
 `laneSpans` (`src/ui/graphLanes.ts`) maps git's ASCII onto box drawing (`●│╱╲`) and
 colours each lane by its column — a diagonal counting as the lane it reaches for
 rather than the one it leaves, so a branch keeps one colour as it moves across — and
@@ -291,7 +291,7 @@ the commit on whatever forge the repository's remote names: `forgeCommitUrl`
 prints has no scheme for `URL` to parse, an ssh port is not the web one while an
 http(s) one is, and the path is `/-/commit/` on a gitlab host and `/commits/` on a
 bitbucket one — and `openInBrowser` (`src/core/browser.ts`) hands it to the desktop.
-`DRUK_BROWSER=off` stops that, and a session with no opener — an SSH one, where the
+`LUOICODE_BROWSER=off` stops that, and a session with no opener — an SSH one, where the
 browser would be on the wrong machine — copies the link over OSC 52 instead, which is
 also why `test/setup.ts` sets that variable: a fixture's commit hash is a 404 in a
 real browser tab. The status bar says `Opened 083864c on github.com` rather than the
@@ -322,9 +322,9 @@ naming the two commands and stopping — and for branches
 (switch, create, create-from, merge, rename, delete) — a switch git refuses because
 uncommitted changes would be overwritten offers to take them along instead of naming
 stash and stopping, which is `git checkout -m`: the changes land on the target branch
-and where the two sides disagree the file is left with conflict markers, which druk's
+and where the two sides disagree the file is left with conflict markers, which luoicode's
 own conflict resolver reads (git keeps a stash of them behind either way) — one diff
-page for every diff druk shows (`DiffPage` in `src/ui/DiffPage.tsx`, one `DiffBody` per
+page for every diff luoicode shows (`DiffPage` in `src/ui/DiffPage.tsx`, one `DiffBody` per
 file in `src/ui/DiffBody.tsx`): the working tree, a commit, a branch comparison and a pull
 request are each a *source* — a list of `DiffEntry`s and a loader for their text — handed
 to `createDiffDocument` (`src/app/diffDocument.ts`), which is the one place that decides
@@ -343,7 +343,7 @@ re-renders nothing it did not change — the page lists its sections by *key* fo
 reason, a refresh building new section objects for every file. The document stores
 nothing about the view: `folds` there are the reader's, `forgetFold` hands a file back to
 its source's default (marking it viewed folds it again), and the scroll is the page's.
-The diff itself is drawn by druk, not by OpenTUI's `<diff>`, whose row list is the
+The diff itself is drawn by luoicode, not by OpenTUI's `<diff>`, whose row list is the
 patch and nothing else: `layoutDiff` (`src/core/diffModel.ts`) turns a patch into rows
 and `DiffBody` paints each pane as a `<line_number>` over a `<text>` it hands a
 `StyledText` (OPENTUI-TRADEOFFS.md A19). What that buys is hunk's review surface. The
@@ -429,14 +429,14 @@ put back with GitHub's reason when the mutation is refused; `changed since viewe
 GitHub's `DISMISSED`. `o` opens the pull request's files on the web and `r` reads it again.
 The forge is reached through the GitHub CLI and nothing else (`src/core/github.ts`:
 `gh pr view` for the branch's pull request, `gh api graphql` for the file list's
-`viewerViewedState` and `markFileAsViewed`/`unmarkFileAsViewed`), so druk holds no token
+`viewerViewedState` and `markFileAsViewed`/`unmarkFileAsViewed`), so luoicode holds no token
 and a user signed in with `gh auth login` is all the setup there is; no `gh`, or no pull
 request for the branch, is a status-bar message rather than a page. The *text* is local:
 the diff is git's, `merge-base(base, head)..head` (`rangeChanges` in `src/core/git.ts`),
 which is what GitHub shows, and a head or base commit that is not in the repository yet
 (someone else's push, a fork, a base not fetched since) is fetched first — from the remote
 whose URL names the pull request's repository (`remoteFor`), as `refs/pull/<n>/head` and
-`refs/heads/<base>`, into no local ref. `DRUK_GH` names the `gh` to run, which is how the
+`refs/heads/<base>`, into no local ref. `LUOICODE_GH` names the `gh` to run, which is how the
 tests drive a fake one (`test/fakeGh.ts`), and `test/setup.ts` points it nowhere so no
 test reaches GitHub as whoever is running the suite — a
 comparison base that points marks, gutter, panel and diff at another branch instead of
@@ -460,18 +460,18 @@ answered with `r` in the panel (palette → Review → Reply), which makes the t
 an answer is a *note of its own* carrying the other's id in `parent`, never a field on
 the note it answers, which is what keeps a conversation append-only and so safe for two
 writers at once: an agent answers by appending `{"parent": "<id>", "author": "claude"}`
-and druk's merge cannot lose it. The panel draws the answers under what they answer
+and luoicode's merge cannot lose it. The panel draws the answers under what they answer
 (`↳ you`, `↳ @claude`), the card under the line shows the whole thread, the row after
 the line says `ISSUE ↳2` since one line has room for the count and nothing more, `r`
 answers whatever the card is showing (a heading stands in for its file's first remark,
 as it does everywhere else), a reply to a reply joins the same thread rather than
 nesting, deleting a note takes its answers with it, and a reply whose note another
 writer deleted is listed on its own rather than vanishing. Notes
-outlive the session in `review.json` beside the config — a file druk
-does not own alone: an agent editing it while druk is open is the intended flow, so
+outlive the session in `review.json` beside the config — a file luoicode
+does not own alone: an agent editing it while luoicode is open is the intended flow, so
 another writer's notes appear live (the config directory is watched; a rename-replaced
-file would strand a watcher on the file itself), druk's saves merge with what the file
-holds rather than clobbering it (an id both sides hold is the file's to win — druk never
+file would strand a watcher on the file itself), luoicode's saves merge with what the file
+holds rather than clobbering it (an id both sides hold is the file's to win — luoicode never
 changes a note after creating it), land by temp-and-rename so a reader never catches
 half a file (`writeAtomic` in `src/core/fs.ts`, which is also how the config, the project
 settings and the session file are written — a half-written `config.json` is a config
@@ -500,7 +500,7 @@ be told,
 an image viewer (`src/ui/ImageView.tsx`: a caption and OpenTUI's `<image>`, which decodes
 the file natively and draws it with the kitty graphics protocol, sixel or half-block
 cells — whichever the terminal answered for, composed into the frame the Zig core is
-already writing. `DRUK_KITTY_IMAGES=1/0` forces `protocol` to `kitty` or `blocks`, and a
+already writing. `LUOICODE_KITTY_IMAGES=1/0` forces `protocol` to `kitty` or `blocks`, and a
 modal is the same prop put to `blocks`, since kitty draws its image over the text rather
 than under it. `isImagePath` (`src/core/image.ts`) is all that is left of the old
 pipeline — the decoders, the cell painting and the escape handling are the core's now, and
@@ -526,7 +526,7 @@ lifetime; `MarkdownView` routes horizontal keys through it; flowcharts, state, c
 through one layered graph engine; sequence diagrams and pie charts of their own; anything
 else — gantt, mindmap, timeline — falls back to the fenced source), themes that follow the OS light/dark appearance (`themeSync`, on by default, with
 `themeLight` / `themeDark` picked separately and defaulting to the GitHub pair —
-polled, since no OS offers a portable subscription; `DRUK_OS_APPEARANCE=dark|light`
+polled, since no OS offers a portable subscription; `LUOICODE_OS_APPEARANCE=dark|light`
 forces the answer on a desktop none of the probes can read; `iconThemeSync` is the
 same switch for file icons, with `iconThemeLight` / `iconThemeDark`, and is off by
 default since one icon set usually serves both appearances — picking a theme or an
@@ -550,7 +550,7 @@ a settings page
 value list per option, `/` to filter the rows themselves, and free-text fields for
 the values no list holds (formatter entries, server commands, sidebar width) —
 nothing requires hand-editing config.json, project-local settings in
-`<project>/.druk/settings.json` that override the user's own key by key (VS Code's
+`<project>/.luoicode/settings.json` that override the user's own key by key (VS Code's
 arrangement: palette → "Settings: this project", or Tab on the page to swap files;
 overridden rows are marked ◆ and Backspace resets one), LSP diagnostics from the user's own
 language servers — a filetype may have several and every one of them is spawned,
@@ -626,8 +626,8 @@ served by `tsc --lsp --stdio` and a 5/6 project by typescript-language-server; a
 server that is not on PATH and has an npm package offers to install
 itself — a prompt, never a silent fetch, naming the package managers on PATH so
 the fetch goes through whichever of npm, bun or pnpm the user keeps (not yarn:
-Berry resolves through Plug'n'Play and writes no `node_modules` for druk to find
-the binary in), into `$XDG_DATA_HOME/druk/lsp`
+Berry resolves through Plug'n'Play and writes no `node_modules` for luoicode to find
+the binary in), into `$XDG_DATA_HOME/luoicode/lsp`
 rather than a global prefix, gated by `lspAutoInstall`; the answer is asked for
 once and recorded in the prefix, since a `node_modules` written half by one
 manager and half by another is a tree neither can take apart, and node has to be
@@ -639,15 +639,15 @@ picks which TypeScript typescript-language-server drives, empty leaving it to th
 server — which prefers the open project's own copy; the servers restart on
 demand, palette → Problems → Restart language servers, once an installed
 extension brings servers of its own, and by themselves once a
-dependency directory settles after an install, since druk registers no watched
+dependency directory settles after an install, since luoicode registers no watched
 files and a server otherwise resolves imports against the `node_modules` it saw
 at startup forever), a language-server status page (palette →
 Problems → Language server status — each server's state, command and open
 documents over a live log of its stderr, `window/logMessage` traffic and
 lifecycle events; ↑↓ picks the server, `r` restarts them all, `d` deletes
-druk's own copy of the selected one — a confirm naming the npm packages that
+luoicode's own copy of the selected one — a confirm naming the npm packages that
 go with it, and refused for a server on PATH or in the project, which are not
-druk's to remove — and the log survives a restart so the run before stays
+luoicode's to remove — and the log survives a restart so the run before stays
 readable), LSP autocomplete (a fuzzy-filtered menu that opens as you
 type or on Ctrl+Space, walked with ↑↓ or Ctrl+N/P — those two are taken from the
 keymap while it is open (`keyboard.ts`), a menu being where every editor puts
@@ -745,7 +745,7 @@ and open the file under the cursor
 (`Ctrl+Shift+O` — the path or import specifier the cursor is in, resolved on disk
 relative to the file and to the project root, then through the aliases
 `tsconfig.json`/`jsconfig.json` declares, and only then handed to the language
-server, which is what places a bare package or an alias druk cannot read),
+server, which is what places a bare package or an alias luoicode cannot read),
 a fuzzy file picker (`Ctrl+P` / `Ctrl+O`, and the same modal for Switch tab) that
 reads a trailing `:line` or `:line:col` off the query as a destination rather than
 as part of the path — the shape a compiler or a stack trace prints, so it is what
@@ -796,11 +796,11 @@ default is `none` because nothing can ask a terminal what its font holds — wha
 down to `unicode` on a console font (`TERM=linux`, `dumb`, `vt*`) and drops icons
 altogether in a locale that is not UTF-8, leaving the config's own choice alone
 so the same file still draws icons on the machine that has the font;
-`DRUK_ICON_FALLBACK=1/0` forces it; the same
+`LUOICODE_ICON_FALLBACK=1/0` forces it; the same
 icon reaches the tab strip with `tabIcons`, off by default because the strip is one
 row and a column per tab is a tab fewer on a narrow terminal),
-an extension system (JSON manifests in `$XDG_CONFIG_HOME/druk/extensions/<id>/extension.json`
-— or `<id>.json` for a one-file extension — and in `<project>/.druk/extensions/` for a
+an extension system (JSON manifests in `$XDG_CONFIG_HOME/luoicode/extensions/<id>/extension.json`
+— or `<id>.json` for a one-file extension — and in `<project>/.luoicode/extensions/` for a
 project's own; a manifest contributes themes, icon themes and language servers,
 and is data rather than code, so installing one runs nothing and the compiled
 binary needs no loader; `disabledExtensions` shelves one without deleting it,
@@ -819,7 +819,7 @@ first open of a session fetches the registry *now* rather than reading the disk
 cache, since this panel is where an extension published since a launch is looked
 for, and every later open falls back to `ready()`, the shared first fetch — a
 round trip per visit would be one per Shift+Tab cycle; deliberately not gated on
-`extensionUpdates`, which silences druk's *own* offers, where opening this panel
+`extensionUpdates`, which silences luoicode's *own* offers, where opening this panel
 is the user asking) — and both headings
 fold, since that list is long by default; a search box drawn under the header at
 all times (`/`, or a click, starts typing into it) narrows both sections at once,
@@ -831,12 +831,12 @@ extension and a field saying otherwise could only be wrong (`categoriesOf` in
 carries them per row) — which the search matches beside the name and every id
 a manifest registers, and which the row draws dim beside the name
 wherever the sidebar has columns going spare; the market list is capped at
-fifty with a row saying what was left out — druk's own registry is well under
+fifty with a row saying what was left out — luoicode's own registry is well under
 that, so the cap is for a fork's; `u` updates
 everything and `r` re-reads the manifests. Only the two that are
 settings — the startup check and the registry URL — are on the settings page,
 an extension market — `extensions/` **in this repository**, one folder per extension, served
-raw from `main`, so a merged pull request is installable without a druk release;
+raw from `main`, so a merged pull request is installable without a luoicode release;
 the panel's `AVAILABLE` section installs one after a confirm, an extension that brought a theme or an icon
 set is offered it the moment it lands — installing a palette is not choosing one,
 and a theme sitting in a list nobody opens is a theme installed for nothing: one
@@ -855,14 +855,14 @@ after the typing stops; `onFocusChange`, leaving a tab or the terminal; `onWindo
 the terminal alone). The terminal's blur is OpenTUI's own `blur` event — it parses the
 focus reports itself, so raw stdin never sees them — and inside Rex, focus moving to
 another Rex pane is a blur too (`createRexSession`, `src/app/rex.ts`), since a pane
-switch is not something every terminal reports. Inside Rex, druk also opens a file
+switch is not something every terminal reports. Inside Rex, luoicode also opens a file
 *to the side* (`Ctrl+\\`, palette → Rex → Open file to the side), neorex's arrangement:
-one druk process behind every pane, and every pane a whole druk — tabs, Ctrl+P, the
+one luoicode process behind every pane, and every pane a whole luoicode — tabs, Ctrl+P, the
 palette, find, completion, the sidebar on Ctrl+Shift+B — over the same buffers.
-`session.new_split` starts `druk pane <socket> <id>` in the new block
+`session.new_split` starts `luoicode pane <socket> <id>` in the new block
 (`src/rex/paneClient.ts`, run before the app import so it never loads OpenTUI), which
 relays its raw tty over a Unix socket (`src/rex/paneServer.ts`, framed by `paneWire.ts`)
-to the druk that asked; that druk gives the pane its own renderer and mounts `<App/>` on
+to the luoicode that asked; that luoicode gives the pane its own renderer and mounts `<App/>` on
 it with `shared` and `pane` set (`src/app/rexPanes.tsx`). The renderer's `NativeSession`
 is created with the main one's (`renderer.nativeScene.driver`) as owner, which shares its
 native Context — without that, the one syntax style belongs to the main scene and every
@@ -883,21 +883,21 @@ watches no disk for buffers (the main view does, for all of them), sets no termi
 and drives no progress bar — those last two write to `process.stdout`, which is the main
 pane's terminal. A split asked for from a side pane anchors at that pane's own block,
 which the pane reports in its hello. Each view has its own undo, the textarea's history
-being per renderable. Palette → Rex → Open terminal below splits a shell under druk.
+being per renderable. Palette → Rex → Open terminal below splits a shell under luoicode.
 A save-all palette command (every unsaved tab
 through the same clash-safe path auto-save uses, skips and failures named),
 untitled tabs (`Ctrl+N`, palette → File → New untitled file — `New file…`, the named
 prompt, is the tree's `a` and the palette's): the tab is a real file in
-`$XDG_STATE_HOME/druk/scratch` (`src/core/scratch.ts`), so session restore keeps it,
+`$XDG_STATE_HOME/luoicode/scratch` (`src/core/scratch.ts`), so session restore keeps it,
 auto-save skips it, closing it deletes it, and Ctrl+S on it is Save As, a path in the
 project,
 per-project session restore,
-switching the folder druk is open on without leaving druk (`Ctrl+Opt+W`, palette →
+switching the folder luoicode is open on without leaving luoicode (`Ctrl+Opt+W`, palette →
 Workspace → Switch workspace…, or a click on the project name in the sidebar header,
 which is the one place the open folder is named and so the one place a reader looking
 for another starts from — a filterable list of every worktree of the open
 repositories, `git worktree list` being what knows about the checkout an agent made
-an hour ago before druk has ever been opened on it, followed by every folder druk
+an hour ago before luoicode has ever been opened on it, followed by every folder luoicode
 remembers, most recent first; the row carries the name, whether it is the one you are
 in, the branch git has checked out there and the path, in that order, since the list
 is cut from the tail at a modal's width and the path is both the longest part and the
@@ -909,7 +909,7 @@ where you were. The switch itself is a remount: `Root.tsx` keys `<App/>` on the
 workspace, since every controller is built from `rootDir` once, and the extensions,
 the project settings and the theme are reloaded for the new folder ahead of it.
 Worktrees are made and unmade from the same menu, since a worktree is a folder
-druk opens like any other: palette → Workspace → New worktree… asks for a branch
+luoicode opens like any other: palette → Workspace → New worktree… asks for a branch
 name and nothing else — the folder is derived (`worktreePath` in
 `src/core/workspaces.ts`, a *sibling* of the repository named for the branch,
 since one inside it would show up in its own tree, searches and status), the
@@ -921,7 +921,7 @@ checkouts, with the one you are in left off, and Remove worktree… picks from t
 same list and confirms — `git worktree remove` with no `--force`, so a checkout
 holding uncommitted work refuses to go, and the branch stays either way),
 the terminal's own window and tab named after what is open
-(`terminalTitle`, on, settings → Appearance → Terminal title — `● App.tsx — druk — druk`,
+(`terminalTitle`, on, settings → Appearance → Terminal title — `● App.tsx — luoicode — luoicode`,
 the project's name alone with no file up; `src/core/title.ts` writes OSC 0 and gives the
 shell's title back on exit with XTWINOPS push/pop rather than by guessing what it said,
 and writes nothing on a console whose parser prints an OSC string instead of eating it),
@@ -930,7 +930,7 @@ registry is never asked, for an install a package manager keeps current; the mar
 own check is `extensionUpdates` and does not follow it).
 
 **Languages are compiled in; extensions are appearance only.**
-druk serves nine file types and nothing else: typescript, typescriptreact, javascript,
+luoicode serves nine file types and nothing else: typescript, typescriptreact, javascript,
 javascriptreact, json, jsonc, markdown, bash and rust — `LANGUAGES` in `src/languages/index.ts`
 (id, label, extensions, line comment, and the `@pierre/highlights` lexer that paints it).
 Every other file opens as plain text. The servers for them are `SERVERS` in
@@ -940,7 +940,7 @@ project, `projectCommand`), oxlint, vscode-json-language-server, bash-language-s
 Highlighting is `@pierre/highlights` — hand-written lexers in one wasm, no grammar files
 and no tree-sitter. `computeHighlights` (`src/languages/highlight.ts`) is synchronous: a
 4 MB file tokenizes in ~60ms, against more than a second through tree-sitter. Pierre's token
-names (`keyword.declaration`, `tag.jsx`, …) go through `PIERRE_GROUP` onto druk's groups,
+names (`keyword.declaration`, `tag.jsx`, …) go through `PIERRE_GROUP` onto luoicode's groups,
 and the dotted walk in `styleIdForGroup` takes them to whatever root the theme has.
 OpenTUI's `<markdown>` and `<code>` renderables ask a tree-sitter client for their colours,
 and default to starting OpenTUI's own worker when given none, so `highlightClient()` hands
@@ -953,47 +953,6 @@ An extension is a JSON manifest of themes and icon themes and nothing else. Two 
 compiled in; every other palette and the Nerd Font icon sets are market extensions, and
 installing one fetches a single small JSON.
 
-## Landing page
-
-`web/` is the landing page — a TanStack Start (React, Vite) app, separate from the
-editor and from its Solid/OpenTUI toolchain; nothing in `src/` may import from it.
-`cd web && bun install && bun run dev` serves it on :3000, `bun run build` prerenders
-both routes — `/` and `/extensions` — and hands the result to Nitro, which writes the
-layout of whichever host it is building on — `.output/` locally, `.vercel/output/` on
-Vercel. The `nitro()` plugin in `vite.config.ts` is what makes deployment work at all:
-Start on its own writes `dist/client` and `dist/server`, and Vercel serves `dist/`, so
-the site 404s without it.
-Two constraints on that plugin list live here rather than in the file: `viteReact()` must
-come *after* `tanstackStart()`, and `nitro()` last. A build rewrites `vite.config.ts` from
-an AST and drops its comments, so a note written in there does not survive.
-The site is **druk.sh** — the one domain, and the absolute URLs in the meta, the
-sitemap and the install line all name it. `/install` is a route rule on that `nitro()`
-call redirecting to the installer in this repository (`install`, served raw from `main`),
-since the script is the repo's and not the site's: README, `bin/druk.js` and
-`core/upgrade.ts` all print `curl -fsSL https://druk.sh/install | bash`, so a
-release older than any redirect still installs.
-A third constraint belongs here too: `server.fs.allow` must keep `'..'`, since
-`src/routes/extensions.tsx` imports the repository's own `extensions/index.json` — the
-market catalog, above `web/` and so outside the dev server's allow list — which is also
-why `web/tsconfig.json` sets `resolveJsonModule`.
-That import is what makes the extensions page the catalog itself rather than a list
-kept in step by hand: `bun run extensions` regenerates the JSON and the page follows,
-counts and all.
-The page is styled as a terminal session
-(GitHub Dark, druk's default theme); the editor mock in `src/components/EditorMock.tsx` is
-aligned text — every sidebar cell must come out `SB` columns wide (`pad()` for plain
-rows, hand-balanced spans for styled ones), or the gutter column breaks.
-`src/routeTree.gen.ts` is generated by the dev server/build and gitignored — a new route
-is invisible to `tsc` until a `bun run dev` or `bun run build` has regenerated it, which
-reads as a type error on the `Link` that points at it.
-`web/public/` is served at the site root: `og.png` (the social card, designed in Paper and
-exported at 1200x630 — the size every crawler crops to), `favicon.svg`, `robots.txt` and a
-hand-written `sitemap.xml` that lists the two routes, so adding a third means adding it
-there too. The shared meta — description, Open Graph, Twitter card, the
-`SoftwareApplication` JSON-LD — is in `__root.tsx`; each route adds its own `canonical` and
-`og:url`, which the root cannot spell since it has no path. The absolute URLs in all of
-that are why a preview build's card still points at production.
-
 ## Runtime and tooling
 
 - **Bun is required to develop** — OpenTUI's native core loads through Bun's FFI. Node
@@ -1003,12 +962,12 @@ that are why a preview build's card still points at production.
   wasm into one executable.
 - **bun manages dependencies and scripts.** Do not use npm or pnpm for installs — the
   lockfile is `bun.lock`.
-- **An idle druk collects its garbage once.** `collectGarbageWhenIdle`
+- **An idle luoicode collects its garbage once.** `collectGarbageWhenIdle`
   (`src/core/idleGc.ts`, started in `Root.tsx`) checks every 5s and runs `Bun.gc(true)`
   after two checks with no rendered frame (the renderer's `frame` event) and under half a
-  core, then waits for the next burst. An idle druk draws no frames — there is no caret
+  core, then waits for the next burst. An idle luoicode draws no frames — there is no caret
   blink — so anything that starts redrawing on a timer keeps this from ever running.
-- **The runtime's warnings go to `$XDG_STATE_HOME/druk/druk.log`**, not the terminal:
+- **The runtime's warnings go to `$XDG_STATE_HOME/luoicode/luoicode.log`**, not the terminal:
   once the renderer owns the screen, stderr *is* the editor
   ([#100](https://github.com/letstri/druk/issues/100)). `divertWarnings`
   (`src/core/warnings.ts`) *removes* Bun's default printer — one added beside it silences
@@ -1022,7 +981,7 @@ that are why a preview build's card still points at production.
   files interfere — ~140 tests fail on leaked stdin/signal state that separate processes
   would isolate (`--isolate`'s fresh global is not enough). `bun run test` goes through
   `scripts/test.ts`, which runs each file in its own process, half the cores at a time
-  (`DRUK_TEST_JOBS` overrides, 1 for a sequential run) — ~95s against ~470s one at a
+  (`LUOICODE_TEST_JOBS` overrides, 1 for a sequential run) — ~95s against ~470s one at a
   time. A process that launches a harness spends ~0.45s of that importing the app graph
   (`src/app/Root` and everything under it); the Solid preload and bun's own start are
   ~0.11s together, which is what a file using neither costs. Not
@@ -1030,12 +989,12 @@ that are why a preview build's card still points at production.
   (oven-sh/bun#27766, still present in 1.3.14) — the spin is synchronous, so bun's own
   per-test timeout never fires and only SIGKILL ends the worker. Separate processes are
   not that bug; the script's per-file cap is a backstop either way. Concurrency is what
-  the harness's `DRUK_TEST_SLOW` is for: files running together starve each other's
+  the harness's `LUOICODE_TEST_SLOW` is for: files running together starve each other's
   renderer and git subprocesses, so `until()` stretches every wall-clock deadline by
   that factor **and its own poll interval with it** — a poll is a frame flush, ~16ms of
   CPU, so polling every 15ms under load starves the very highlight or git read being
   waited for; `test/conflict-editor.test.tsx` failed in CI on exactly that. Raising
-  `DRUK_TEST_JOBS` past half the cores brings it straight back (7 jobs: 80s, and that
+  `LUOICODE_TEST_JOBS` past half the cores brings it straight back (7 jobs: 80s, and that
   file fails again), so the dial to reach for is fewer jobs, never more. The runner
   raises bun's per-test timeout to 60s. Both go to the
   children through `spawn`'s own `env` — `Bun.spawn` snapshots the environment at startup,
@@ -1046,12 +1005,10 @@ bun install
 bun run start            # run from source, opens the current directory
 bun run start ./some/dir # run from source against a directory
 bun run build            # compile a binary for this machine into dist/<target>/
-./dist/*/druk .          # run what you just built (bin/druk.js finds it too)
+./dist/*/luoicode .          # run what you just built 
 bun run build linux-x64  # …or for a named target, if its native package is installed
-bun run install:local    # build for this machine and put it in $DRUK_INSTALL_DIR (~/.local/bin)
-bun run release          # package dist/ for npm + release archives (--publish to ship)
-bun run formula          # Homebrew formula for those archives, into dist/release/druk.rb
-bun run packages         # .deb/.rpm from the linux binaries, into dist/release/ (needs nfpm)
+bun run install:local    # build, then install luoicode and lc into $LUOICODE_INSTALL_DIR (~/.local/bin)
+bun run release          # build and archive into dist/release/ (--publish to ship it)
 bun run extensions          # regenerate extensions/index.json — the market's catalog
 bun run test             # unit + UI, one file per process, half the cores at a time (~2 min)
 bun test test/foo.tsx    # a single file, where the flag buys nothing
@@ -1064,36 +1021,37 @@ done on three of the four. A single test file (`bun test test/foo.tsx`) while it
 fine — `bun run check` is still what says the change is finished.
 
 **Always ship to local after changes.** After verifying changes with `bun run check`, always run
-`bun run install:local` (or `bun run ship:local` from `package.json`). This compiles the binary and
-installs it into `$DRUK_INSTALL_DIR` (`~/.local/bin/druk`) so the local host environment is
+`bun run install:local` (macOS arm64). This compiles the binary and
+installs it into `$LUOICODE_INSTALL_DIR` (`~/.local/bin/luoicode`) so the local host environment is
 immediately up to date.
 
 Each file runs in its own process, so nothing may depend on state shared between files.
 `test/setup.ts` is preloaded to give every process its own `XDG_CONFIG_HOME`; without it
-the suite writes to your real `~/.config/druk`. **No two test files may share a stem**, since
+the suite writes to your real `~/.config/luoicode`. **No two test files may share a stem**, since
 `bun test <file>` is a substring filter and `foo.test.ts` therefore also runs `foo.test.tsx`
 in the same process — the leak the runner exists to prevent. `scripts/test.ts` refuses such a
 pair by name rather than running it.
 
 `.github/workflows/ci.yml` runs `bun run check` on every push to `main` and every pull
-request, and typechecks `web/` in a job of its own — the root `tsconfig.json` excludes it,
-and `src/routeTree.gen.ts` is generated, so that job builds before it runs `tsc`.
+request, then compiles the AOT binary.
 
-**`DRUK_TEST_SLOW` cannot be raised far, and is the wrong lever for a starved machine.** It
+**`LUOICODE_TEST_SLOW` cannot be raised far, and is the wrong lever for a starved machine.** It
 multiplies every `until()` deadline, but some 150 tests pass their own cap to `test()` as a
 third argument and *that* overrides bun's `--timeout` — so a stretched wait is killed by its own
 test rather than finishing. The tightest pair in the suite is a 15s `until` under a 60s cap, so
 anything above 3 turns a flake into a certain failure. Starvation is fixed by running fewer
-files at once (`DRUK_TEST_JOBS`, which CI sets to 1) rather than by waiting longer.
-`DRUK_TEST_FILE_CAP` is the runner's own per-file kill, and it has to clear the slowest file.
+files at once (`LUOICODE_TEST_JOBS`, which CI sets to 1) rather than by waiting longer.
+`LUOICODE_TEST_FILE_CAP` is the runner's own per-file kill, and it has to clear the slowest file.
 A `sleep(n)` scales with none of this, which is why a wait polls (`waitFor` in `test/wait.ts`
 for a unit test, `until()` where there is a harness) rather than sleeping.
 
 ## Shipping
 
-`bun run build` produces one executable; `bun run release` turns the executables in
-`dist/` into an npm package and release archives carrying each binary and its third-party
-notices. Six things about that are easy to break:
+`bun run build` produces one AOT executable. A release is made by hand, from a Mac, for
+`darwin-arm64` only: bump `version` in `package.json`, commit, then
+`bun run release --publish`. It builds, archives the binary with its licences and a
+SHA-256, and creates the `v<version>` GitHub release. `install` downloads from there, and
+`luoicode upgrade` reruns `install`. Three things about the build are easy to break:
 
 - **Assets must be static `with { type: 'file' }` imports.** Bun embeds only what it can
   see at build time, so a computed specifier or an `import.meta.resolve` call leaves the
@@ -1106,115 +1064,11 @@ notices. Six things about that are easy to break:
   every launch. Bundled statically, Bun's scope hoisting runs `@opentui/core`'s
   top-level code before the entry's own statements, so the env var would be set too
   late; the dynamic import in `index.tsx` is what forces the order (and is also why
-  `druk --version` answers in milliseconds). Details in ARCHITECTURE.md.
-- **The binary must not autoload `bunfig.toml`.** druk is opened inside other people's
+  `luoicode --version` answers in milliseconds). Details in ARCHITECTURE.md.
+- **The binary must not autoload `bunfig.toml`.** luoicode is opened inside other people's
   projects, and a standalone Bun binary otherwise reads the `bunfig.toml` it finds there —
   whose `preload` fails to resolve and kills startup. `build.ts` turns that off.
-- **Cross-compiling needs the target's `@opentui/core-<platform>` package**, and
-  `bun install` fetches the host's alone. That is why the release workflow uses one native
-  runner per platform instead of five `--target` flags on one machine. The exception is
-  the two `-baseline` targets, which want the same package as their AVX2 siblings and so
-  build on the same runners.
-- **x64 ships twice.** Bun's default x64 builds require AVX2 and die at startup with
-  "illegal hardware instruction" on a pre-2013 CPU ([#99](https://github.com/letstri/druk/issues/99)),
-  so `linux-x64-baseline` and `windows-x64-baseline` archives ride every release. The npm
-  shim picks by reading `/proc/cpuinfo` on Linux, and everywhere else by running the
-  downloaded binary's `--version` and refetching on SIGILL — Windows offers no CPU flags
-  to read; the install script greps `/proc/cpuinfo` (MSYS exposes it too), and
-  `DRUK_CPU_BASELINE=1/0` overrides both. Homebrew bottles and the deb/rpm packages stay
-  AVX2-only on purpose — brew cannot tell bottles apart by CPU feature, and two same-arch
-  debs would be a coin flip — so those users are one `curl | bash` away instead. No darwin
-  baseline: every Mac running a macOS Bun supports has AVX2.
-- **The Windows baseline build primes Bun's compiler cache first.** `bun build --compile`
-  downloads the Bun matching the target it is asked for, and on Windows it cannot unpack
-  the baseline one — "Failed to extract executable … The download may be incomplete",
-  every time ([oven-sh/bun#28327](https://github.com/oven-sh/bun/issues/28327)). The
-  workflow fetches that artifact itself and drops it at
-  `$BUN_INSTALL/install/cache/bun-<target>-v<version>`, which is a bare executable and not
-  a directory; the build then finds it and skips the download. Deleting that step brings
-  the failure straight back, and it is not a retry away — two runs failed on it
-  identically. Read the version from `bun --version` rather than pinning it: setup-bun
-  installs the latest, and a stale name would leave the cache unprimed and the download
-  attempted again.
-- **The GitHub release is uploaded before npm.** One package is published, `druk`, and it
-  holds no binary: `bin/binary.mjs` fetches the archive for the machine from the release.
-  Publishing npm first would leave a window where an install finds no asset.
-- **There is deliberately no package per platform.** That is the usual arrangement, and
-  it is what druk used to do, but creating a package needs a credential that can create
-  packages — while the release authenticates as GitHub through OIDC and may only publish
-  to `druk` itself. One package is what makes the release run unattended.
-
-The repo's own `package.json` is `private`: what npm publishes is staged into
-`dist/npm/druk` by `scripts/release.ts` — the shim, the postinstall, the README, the
-LICENSE and the third-party notices, and nothing else.
-Versions come from `package.json` — bump it and `.github/workflows/release.yml` builds
-every platform, uploads the archives to the release and publishes to npm, with no manual
-step. Two ways to start it: push a tag `v<version>`, or run the workflow from the Actions
-tab, which tags the commit it runs on for you.
-
-**`package.json` is the version, not the ref.** The published shim fetches its binaries
-from `releases/download/v<version>`, so the release must carry exactly that tag — the
-workflow reads the version once in `check` and every later step uses it. A tag push whose
-name disagrees with `package.json` fails there, before five runners have built.
-
-**The tag is pushed with git, not created by `gh`.** GITHUB_TOKEN may create a release
-for a tag that exists, but `gh release create --target <sha>`, which has to create the
-tag as well, comes back `403 Resource not accessible by integration` — with
-`contents: write` granted and no ruleset in the way. Pushing the tag over the checkout's
-credentials first is ordinary `contents: write` and works, so a manual run tags the
-commit in its own step and `gh` only ever sees a tag that is already there.
-
-**Every run ships, and both publishing steps go together.** There is no dry run: neither
-step may be made conditional on its own, because druk 1.0.0 reached npm from a run whose
-release upload was skipped, and the published shim spent its life fetching a release that
-did not exist. Re-running a shipped version is safe — `release.ts` skips a version already
-on the registry and the upload clobbers its assets.
-
-**The deb/rpm packages are a hard step of the release, not a tap-style extra.** The
-publish job fetches nfpm pinned by version and by a SHA-256 written into the workflow
-(a checksum fetched beside the artifact would verify nothing) and runs
-`bun run packages` after the formula. It fails the release when it fails, on purpose:
-`druk update` points system installs at these assets, so a release without them is the
-published-pointer-to-nothing failure the npm and upload steps already refuse to allow
-each other — the tap's graceful skip is for a result nothing reads.
-
-**Homebrew needs the one credential the rest of the release does without.** The workflow
-runs `bun run formula` after packaging, so `druk.rb` — checksummed against the archives
-actually uploaded — is an asset of every release, and the `tap` job copies that asset to
-`letstri/homebrew-tap` as `Formula/druk.rb`. That copy is the exception to publishing
-unattended: GITHUB_TOKEN is scoped to this repository, and no OIDC arrangement exists for
-pushing to another one, so it reads `TAP_TOKEN` — a fine-grained PAT with contents:write
-on the tap and nothing else.
-
-Both the tap and the secret exist, and 1.12.0 was the first release to reach them. A run
-without `TAP_TOKEN` skips the `tap` job and says so in the annotations rather than failing
-— which is what forks get, and is safe here in a way it is not for the two steps above:
-nothing downstream reads the tap, so a formula left unupdated puts brew a version behind
-rather than breaking an install. The formula is on the release either way, though it has
-to be copied into a tap to be usable — Homebrew refuses a formula that is not in one, so a
-downloaded `druk.rb` cannot be installed on its own.
-
-**The generated formula must keep its `version` stanza.** It reads as redundant beside a
-URL carrying the tag, and `brew audit` does warn about a redundant one — but not here.
-Homebrew scans the version out of the archive's *stem*: its `foobar4.5.1` parser matches
-trailing digits, and `druk-darwin-arm64` ends in `64`. Drop the stanza and every release
-alike reports `stable 64`, so `brew upgrade letstri/tap/druk` — what `core/upgrade.ts`
-tells brew users to run — never sees a new version.
-
-**The formula ships bottles, and has to.** `bun run formula` also tars each binary as a
-keg — `druk/<version>/bin/druk` — into `dist/release/druk-<version>.<tag>.bottle.tar.gz`,
-and the `bottle do` block it writes points `root_url` at the same release. Without them a
-`brew install` is a *source build* as far as Homebrew is concerned, whatever the formula's
-`install` actually does: `FormulaInstaller#install` runs `perform_build_from_source_checks`
-before it looks at what will be installed, which is fatal on a machine whose Xcode is older
-than the running macOS asks for — a macOS beta rejecting the current release Xcode, which
-is [#40](https://github.com/letstri/druk/issues/40) — and raises `UnbottledError` where no
-developer tools are installed at all. Two details are load-bearing: the file names, because
-brew derives a bottle's URL from a non-GitHub-Packages `root_url` as
-`<name>-<version>.<tag>.bottle.tar.gz` (one dash, where `brew bottle` itself writes two);
-and the tags, which name the *oldest* system a binary runs on rather than the one it was
-built on — brew pours the newest bottle at or below the running macOS, so `arm64_ventura`
-and `ventura` cover every later release, including ones a given druk predates.
+- **Bun is pinned by `packageManager`**, the first stable release with `--aot`.
 
 ## Architecture
 
@@ -1224,7 +1078,7 @@ dependency rule, and recipes for the extension points:
 | Want to add a… | Edit |
 | --- | --- |
 | language | a row in `LANGUAGES` (`src/languages/index.ts`) naming the `@pierre/highlights` lexer (`isSupportedLanguage` lists them) and the file extensions it claims. Pierre's token names reach the theme through `PIERRE_GROUP` and the dotted walk in `styleIdForGroup` (`src/languages/highlight.ts`) — map a new name there only when the theme spells it otherwise |
-| language server | a row in `SERVERS` (`src/lsp/servers.ts`): `command`, the `filetypes` it serves, and `install` — `{kind: 'npm', packages}` for druk to fetch, `{kind: 'manual', command}` for a line to print. `settings` is the server's own configuration object, passed through unvalidated and given to it both ways the protocol offers. Several servers may claim one filetype and all of them are spawned; users override per server with `lspServers`, which can only *replace* a command (an empty one disables that server). A server whose command depends on what the project installed goes in `projectCommand` (`src/lsp/project.ts`), which walks up from the *open file's* directory; `initialize` options are `initializationOptionsFor` in `src/app/lsp.ts` |
+| language server | a row in `SERVERS` (`src/lsp/servers.ts`): `command`, the `filetypes` it serves, and `install` — `{kind: 'npm', packages}` for luoicode to fetch, `{kind: 'manual', command}` for a line to print. `settings` is the server's own configuration object, passed through unvalidated and given to it both ways the protocol offers. Several servers may claim one filetype and all of them are spawned; users override per server with `lspServers`, which can only *replace* a command (an empty one disables that server). A server whose command depends on what the project installed goes in `projectCommand` (`src/lsp/project.ts`), which walks up from the *open file's* directory; `initialize` options are `initializationOptionsFor` in `src/app/lsp.ts` |
 | mermaid diagram type | a parser in `src/core/mermaid/parse.ts` answering one of the models in `model.ts`, and a renderer for it in `index.ts`. A type that is a graph of boxes needs no renderer — map it onto `GraphDiagram` and `graph.ts` lays it out. Lines are drawn as the directions they leave a cell in (`canvas.ts`), never as characters, so corners and crossings resolve themselves; `set`/`text` are for glyphs that must win over a line. A type nothing draws must parse to `unsupported`, which is what makes the fence fall back to its source |
 | theme | a `themes` entry in a market manifest — `extensions/<family>/extension.json`, one extension per palette family (catppuccin carries its four flavors), then `bun run extensions`. Only `dark` and `light` are built in, in `src/themes/`, because the defaults name them. Chrome roles that are a *relationship* between two colours (`border`, `sidebarBg`, `solidBg`) are derived in `colorsFor` there and are never listed by a theme. A `syntax` map lists *root* scopes and the sub-scopes it wants to differ: `styleIdForGroup` walks `type.builtin` → `type` by itself, and `FALLBACK_GROUP` (`src/languages/highlight.ts`) is what saves a root the theme never heard of — `attribute` → `property`, `constructor` → `function`, `namespace` → `type`. A group nothing resolves to paints as plain text, which is why that walk decides membership with `getStyle` and not with `getStyleId`: the native style table invents an id for any name it is asked about, so `getStyleId` never answers null. Neither walk reaches the *markdown renderable*, which asks the native table by name and gets nothing for a dotted group it does not hold: `markdownGroups` there registers the levelled heading captures (`markup.heading.1`…`.6`), `markup.raw.block`, the list checkboxes, `conceal` and `default` off the theme's own `markup.*`, without which a rendered heading paints as plain text and a table cell's prose takes `TextTable`'s white — invisible on a light theme |
 | icon theme | an `icons` entry in a market manifest — one codepoint per glyph, since the tree gives it the arrow's single column, and a two-cell glyph is dropped rather than drawn (a Nerd Font one is not two-cell, wherever in the private-use planes it sits). A map's value may name an entry in `definitions`, whose `open` is the expanded form of a folder, so a set of thousands lists each icon once. `unicode` alone is built in (`src/icons/index.ts`), being the set any font already has. `views` maps the sidebar strip's views (`files`, `git`, `review`, `extensions`) to a glyph drawn before each name — Codicons in the Nerd and Material sets, VS Code's activity-bar glyphs — and a strip too narrow for `icon name` draws the icons alone, where it would otherwise fall back to initials |
@@ -1235,13 +1089,13 @@ dependency rule, and recipes for the extension points:
 | scroll that must survive a layout pass | `retryFrames` (`src/ui/list.ts`) — a scrollbox clamps an offset against the height it still has, and the layout pass writes the new one later than any macrotask, so one shot lands short. The callback reports whether it landed; `defer` waits a macrotask first, for a reveal that grows the list. A sidebar view is unmounted whenever another takes the slot, so `createScrollList` takes a key and keeps that view's offset in `kept`, restoring it on the next mount — the row it last revealed is kept beside it, and a mount reveal of that same row (or of any row, when it revealed none) is dropped while the offset is put back, while a reveal of a *different* row (Reveal open file from the git view) wins — which is what stops a walk between the tree and the git panel from re-scrolling both every time. `forgetScroll` drops the offsets where a fresh look is wanted instead: closing the sidebar (`toggleSidebar`) and the workspace remount, both of which then centre the cursor again. `keptScroll`/`keepScroll` are the same store for a page that is a tab and so unmounts behind every other one — `DiffPage` (keyed by its `scrollKey`, one per page kind) restores its offset on mount and re-measures once it lands, the sticky header being read off renderables, and skips the reveal for the file it already served, or coming back to the tab would throw the reader at that file's first change |
 | previewable value | `preview` + `restore` on the palette `Command` (`src/app/commands.ts`) or on a row's `select` (`src/ui/SettingsView.tsx`) — `preview` paints while the selection sits on the value, `restore` runs when the list is torn down, so it must put back what the config says rather than remember what it replaced |
 | setting | `src/core/config.ts` (`Config`, `DEFAULTS`, `VALIDATORS` — one validator per key, since the project file is read key by key) + a row in `src/app/settings.ts` (`specs`, with the `key` it edits — `boolRow(section, key, label)` is the whole of an on/off one, message included, and takes a `notice` where that message is not `<label> on/off`) so the settings page shows it — the page windows its rows to the terminal height, so a test that asserts on a late row needs a tall terminal or arrow keys to reach it (the wheel moves that window too, leaving the selection where the keyboard left it — a test wheeling it needs a flush per tick, OpenTUI's scroll acceleration dropping events sent faster than its minimum interval) |
-| editor-slot page | `Page` (`src/ui/PanelHeader.tsx`) is the shell — the solid background and the title/hints bar every one of them draws — then a `PageKind` in `src/app/workspace.ts`, a `Show` in `App.tsx` over the editor column (zIndex 60) keyed on `workspace.page()`, and a view that takes `width` / `focused` / `blocked` / `onClose` — Settings, LSP status, and the four diff pages (`DiffPage`, whose `DiffSection` the document controller imports). A new *diff* is not a new page component: it is a source — entries and a loader — on a `createDiffDocument`, and `diffPageProps` in `App.tsx` is what every diff page shares. A page is a **tab**: its id is `druk://<kind>` (`pageId`/`pageKindOf`), it sits in `views()` beside the file paths, and one kind is one tab — `openPage` lands on the one already open, `closePage` closes it. `page()` is the kind the *active* tab names; `pageOpen(kind)` whether its tab exists at all, which is what a refresh asks — a page keeps its state while another tab is read. A page owning state outside the workspace registers `workspace.onPageClose(kind, …)` so closing the tab tears it down, and `App.tsx` mirrors the other way with an effect, so a view that closes itself takes its tab with it. `activePath()` deliberately keeps naming the file *under* the page, so landing on a page tab leaves the editor's buffer, cursor, vim mode and undo stack alone |
+| editor-slot page | `Page` (`src/ui/PanelHeader.tsx`) is the shell — the solid background and the title/hints bar every one of them draws — then a `PageKind` in `src/app/workspace.ts`, a `Show` in `App.tsx` over the editor column (zIndex 60) keyed on `workspace.page()`, and a view that takes `width` / `focused` / `blocked` / `onClose` — Settings, LSP status, and the four diff pages (`DiffPage`, whose `DiffSection` the document controller imports). A new *diff* is not a new page component: it is a source — entries and a loader — on a `createDiffDocument`, and `diffPageProps` in `App.tsx` is what every diff page shares. A page is a **tab**: its id is `luoicode://<kind>` (`pageId`/`pageKindOf`), it sits in `views()` beside the file paths, and one kind is one tab — `openPage` lands on the one already open, `closePage` closes it. `page()` is the kind the *active* tab names; `pageOpen(kind)` whether its tab exists at all, which is what a refresh asks — a page keeps its state while another tab is read. A page owning state outside the workspace registers `workspace.onPageClose(kind, …)` so closing the tab tears it down, and `App.tsx` mirrors the other way with an effect, so a view that closes itself takes its tab with it. `activePath()` deliberately keeps naming the file *under* the page, so landing on a page tab leaves the editor's buffer, cursor, vim mode and undo stack alone |
 | command | `src/app/commands.ts` + bind it in `src/app/actions.ts`; the implementation goes in the controller that owns the state (`workspace.ts`, `fileOps.ts`, `git.ts`, …). `withKeymap` (`commands.ts`) lays the keymap over the built tree: a rebound command's palette `hint` is replaced by the user's own chord, and every leaf run from the palette names its key in the status bar (`keyTip` in `src/ui/keys.ts`) — so a hand-written `hint` only has to be right for the defaults. A command may carry `keywords` — extra search terms the palette matches but never shows, for a leaf whose label is not the word a user would type for it (`git.compare` is found by `pull request` / `merge request` / `diff`) |
 | keybinding | a row in `BINDABLE` (`src/app/keymap.ts`) plus a handler under the same id in `src/app/keyboard.ts` — or, for an editor-only key, `src/ui/EditorPane.tsx` — advertised in `src/ui/keys.ts` (feeds the footer hints, help overlay, Ctrl+K peek and the welcome screen), with the row's `ids` naming the commands it spells out |
-| footer hint | `hint` on the key's row in `src/ui/keys.ts`, scoped to any `KeyScope` — or, for a panel letter the help table lists as one combined row, an entry in `PANEL_HINTS` there. Ranked, and the footer cuts from the tail, so a hint's rank is its survival on a narrow terminal. The status bar reads `panes.keyPane()`, so a panel's hints replace the tree's while it shows. One that depends on where the caret is goes through `hintsFor`'s `extra` argument instead, built in `StatusBar` from `chordFor` so a rebind renames it: `goto.file` is offered only while `hasPathAt` (`src/core/imports.ts`) says the cursor is on a path or a module specifier — a syntactic check, since a bare `'bun'` resolves through the language server and nothing on disk can be asked about it per keystroke, and `goto.definition` while some extension declares a server for the open file's filetype (`resolveServers`, the specs rather than a running client — spawning one to answer a hint is a side effect a memo may not have, and an uninstalled server is an offer druk already makes), `goto.calls` on the same test |
+| footer hint | `hint` on the key's row in `src/ui/keys.ts`, scoped to any `KeyScope` — or, for a panel letter the help table lists as one combined row, an entry in `PANEL_HINTS` there. Ranked, and the footer cuts from the tail, so a hint's rank is its survival on a narrow terminal. The status bar reads `panes.keyPane()`, so a panel's hints replace the tree's while it shows. One that depends on where the caret is goes through `hintsFor`'s `extra` argument instead, built in `StatusBar` from `chordFor` so a rebind renames it: `goto.file` is offered only while `hasPathAt` (`src/core/imports.ts`) says the cursor is on a path or a module specifier — a syntactic check, since a bare `'bun'` resolves through the language server and nothing on disk can be asked about it per keystroke, and `goto.definition` while some extension declares a server for the open file's filetype (`resolveServers`, the specs rather than a running client — spawning one to answer a hint is a side effect a memo may not have, and an uninstalled server is an offer luoicode already makes), `goto.calls` on the same test |
 | git error message | a row in `KNOWN` in `src/core/git.ts`, with the git output it matches pinned in `test/git.test.tsx` |
 | Rex pane | a Rex method through `rex.client().request(…)` in `src/app/rexPanes.tsx` (`rex api describe <method>` is the schema); a command a view offers goes on `ViewPanes` (`src/app/shared.ts`), bound in `App.tsx` to that view's own block. A side pane is `<App shared pane/>`, so a feature reaches it by being in `App` — what must exist once per project goes on `SharedProject` and is built only when `props.shared` is absent, and what writes to `process.stdout` or watches the disk for buffers is skipped when `props.pane` is set |
-| workspace-switcher entry | `workspaceEntries` in `src/core/workspaces.ts` — every path there is `resolvedPath`'d, since `git worktree list` prints the symlink-resolved spelling (`/private/var/…`) and the folder druk was opened with is the other one, and without that the workspace you are in is listed twice and marked current neither time. `src/app/workspaces.ts` is the offer and the checks; the *switch* is `Root.tsx`, which remounts `<App/>` — nothing may try to move an existing controller onto another `rootDir` |
+| workspace-switcher entry | `workspaceEntries` in `src/core/workspaces.ts` — every path there is `resolvedPath`'d, since `git worktree list` prints the symlink-resolved spelling (`/private/var/…`) and the folder luoicode was opened with is the other one, and without that the workspace you are in is listed twice and marked current neither time. `src/app/workspaces.ts` is the offer and the checks; the *switch* is `Root.tsx`, which remounts `<App/>` — nothing may try to move an existing controller onto another `rootDir` |
 | terminal progress | the one status slot (`src/app/status.ts`) — a git mutation, bulk file op or install occupies it. A background operation takes it with `claimBusy`, which hands back the release and refuses to hand back anything else: an install that finds the slot taken runs without it rather than clearing a bulk delete's counter, since that would idle the bar mid-rewrite *and* reopen `whileFree` for a second op. `setBusy` is for updating a count already claimed. `reportProgress` (`src/core/progress.ts`) writes OSC 9;4 so Ghostty, WezTerm, iTerm2, kitty, Windows Terminal and recent VTE draw their own loader; an unsupported terminal is a no-op, and an exit hook puts the indicator out where `onCleanup` never runs |
 | market extension | a folder under `extensions/` holding `extension.json`, then `bun run extensions` to regenerate `extensions/index.json` — `test/extensions-repo.test.ts` fails when the committed index is stale, and bumping the manifest `version` is what makes installed copies see an update |
 | row in the extensions panel | `src/app/extensionsPanel.ts` (the cursor, the fold state and what Enter does); `src/ui/ExtensionsPanel.tsx` owns the `ExtensionRow` type, draws whatever `rows()` returns and reports clicks, and the keys live in `src/app/keyboard.ts` beside the tree's and the git panel's. Row/view-model types live in the ui component and the controller imports them — the `SettingRow` arrangement, enforced by `test/boundaries.test.ts` |
@@ -1259,7 +1113,7 @@ current layout prints, so with a Ukrainian or Russian layout up Ctrl+ф still sa
 sends one and falls back to a Cyrillic table when it does not). The handler is called
 as `(key, latin)`, and which of the two it reads is the whole rule:
 
-- **A switch on a command reads `latin`.** Every bare-letter key in druk is a command —
+- **A switch on a command reads `latin`.** Every bare-letter key in luoicode is a command —
   the tree's `r`/`a`/`d`, the git panel's `c`/`s`/`p`/`b`, the extensions panel's `u`,
   the diff page's `s`, vim's whole normal mode — and none of them can be renamed in
   place, because the same keystroke is a *character* in the editor, the commit box and
@@ -1558,7 +1412,7 @@ harness exists to encode:
   (`test/fakeRex.ts`, which records every request and answers `session.new_split`);
   `test/rex-pane.test.tsx` sets the REX_* variables itself, plays the pane's side of the
   socket and deletes them again after each test.
-- **The clipboard is in-memory under test.** `test/setup.ts` sets `DRUK_CLIPBOARD=off`, which
+- **The clipboard is in-memory under test.** `test/setup.ts` sets `LUOICODE_CLIPBOARD=off`, which
   makes `src/core/clipboard.ts` keep the text in a variable instead of spawning `pbcopy` — the
   suite runs on a machine someone is using, and a copy test otherwise takes their clipboard.
   Copy and paste still round-trip, so nothing is gated on a clipboard tool being on PATH.
@@ -1580,7 +1434,7 @@ harness exists to encode:
   Only what `tempDir` made is in the swept set, so a raw `mkdtempSync` leaks for good —
   the `repo()` helpers of the git tests each did one and left 60k directories behind,
   until two of those files began failing with `ENOENT` on their own fixture files. It
-  takes the name prefix (`tempDir('druk-git-')`) and lives in its own module rather than
+  takes the name prefix (`tempDir('luoicode-git-')`) and lives in its own module rather than
   in `helpers.tsx` so a unit test can have it without pulling in `<App/>`; `fixture()` is
   built on it. A helper that nests (a base holding `origin.git`, `mine` and `theirs`)
   registers the outermost directory and joins onto it.
@@ -1618,7 +1472,7 @@ The Solid transform is a Babel step, so it needs `bunfig.toml` preload entries f
 the app **and** `[test]`, and the build goes through `Bun.build` with
 `@opentui/solid/bun-plugin` (tsdown/rolldown cannot do it).
 
-Some OpenTUI element names are snake_case (`line_number` is the one druk uses).
+Some OpenTUI element names are snake_case (`line_number` is the one luoicode uses).
 
 ### Style
 

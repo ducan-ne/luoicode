@@ -27,13 +27,13 @@ test('a custom chord runs the command, and the key it replaced does not', async 
   const t = await launch(fixture(PROJECT), {
     keybindings: { 'view.sidebar': `Ctrl+${ALT}+B` },
   })
-  expect(frame(t)).toContain('DRUK-')
+  expect(frame(t)).toContain('LUOICODE-')
 
   await press(t, (i) => i.pressKeys([ctrlOpt('b')]))
-  expect(frame(t)).not.toContain('DRUK-')
+  expect(frame(t)).not.toContain('LUOICODE-')
 
   await press(t, (i) => i.pressKey('b', { ctrl: true }))
-  expect(frame(t)).not.toContain('DRUK-')
+  expect(frame(t)).not.toContain('LUOICODE-')
 })
 
 test('a command with no default key can be given one', async () => {
@@ -104,7 +104,7 @@ test('an lspServers key no extension registers is reported on startup', async ()
     { lspServers: { tyepscript: [] } },
     { width: 110 }
   )
-  expect(frame(t)).toContain('druk has no server "tyepscript"')
+  expect(frame(t)).toContain('luoicode has no server "tyepscript"')
 })
 
 test('a config value that is not a chord is reported and the default kept', async () => {

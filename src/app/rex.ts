@@ -57,7 +57,7 @@ export function createRexSession(deps: { onBlur: () => void }) {
         }
       })
     } catch {
-      // No server, or an older one: druk works the same without it.
+      // No server, or an older one: luoicode works the same without it.
       client = null
     }
   })()

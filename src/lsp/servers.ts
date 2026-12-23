@@ -9,7 +9,7 @@ export interface ServerSpec {
   command: string[]
   filetypes: string[]
   install?: ServerInstall
-  // The server's own settings shape, not druk's.
+  // The server's own settings shape, not luoicode's.
   settings?: unknown
 }
 

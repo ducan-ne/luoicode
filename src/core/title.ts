@@ -1,6 +1,6 @@
 import { basename } from 'node:path'
 
-const TITLE_ENV = 'DRUK_TITLE'
+const TITLE_ENV = 'LUOICODE_TITLE'
 
 const BEL = '\u0007'
 
@@ -35,9 +35,9 @@ export function formatTitle(
   dirty: boolean
 ): string {
   if (!path) {
-    return `${project} — druk`
+    return `${project} — luoicode`
   }
-  return `${dirty ? '● ' : ''}${basename(path)} — ${project} — druk`
+  return `${dirty ? '● ' : ''}${basename(path)} — ${project} — luoicode`
 }
 
 const writeOut = (text: string): void => {

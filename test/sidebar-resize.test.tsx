@@ -283,7 +283,7 @@ describe('what must not move when the sidebar does', () => {
   })
 
   test('git marks line up at the panel edge, and follow it on a resize', async () => {
-    const dir = tempDir('druk-marks-')
+    const dir = tempDir('luoicode-marks-')
     const git = (...args: string[]) => execFileSync('git', args, { cwd: dir })
     initRepo(dir)
     writeFileSync(join(dir, 'tracked.ts'), 'const a = 1\n')

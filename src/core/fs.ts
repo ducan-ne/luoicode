@@ -175,7 +175,7 @@ export function watchGitRefs(repo: string, onChange: () => void): () => void {
   const { common, dir } = gitDirs(repo)
   // HEAD and the index are written as a `.lock` renamed over the old file, so the directory is what
   // sees them — and macOS coalesces that pair into one event named for either, so the lock cannot be
-  // filtered out. Druk's own reads take no optional lock, so none of this is its own tail.
+  // filtered out. Luoicode's own reads take no optional lock, so none of this is its own tail.
   watch(dir, {})
   watch(join(common, 'refs'), { recursive: true })
   return () => {

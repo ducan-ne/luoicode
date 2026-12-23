@@ -13,7 +13,7 @@ const git = (cwd: string, ...args: string[]) =>
 const TWO_FILES = { 'a.txt': 'base\n', 'other.txt': 'other\n' }
 
 function repo(files: Record<string, string> = TWO_FILES) {
-  const dir = tempDir('druk-discard-')
+  const dir = tempDir('luoicode-discard-')
   initRepo(dir)
   for (const [path, content] of Object.entries(files)) {
     writeFileSync(join(dir, path), content)
@@ -81,7 +81,7 @@ describe('discardChange', () => {
   })
 
   test('handles an addition on an unborn branch without resolving HEAD', async () => {
-    const dir = tempDir('druk-discard-unborn-')
+    const dir = tempDir('luoicode-discard-unborn-')
     initRepo(dir)
     writeFileSync(join(dir, '新 file.txt'), 'new\n')
     git(dir, 'add', '新 file.txt')

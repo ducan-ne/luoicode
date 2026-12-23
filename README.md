@@ -1,57 +1,37 @@
-# Druk
+# luoicode
 
-A code editor for the terminal. File tree, tabs, search, git marks and syntax
-highlighting for TypeScript, JavaScript, JSON, Markdown and Rust — keyboard and mouse.
+An opinionated code editor for the terminal. File tree, tabs, search, git, review notes and
+language servers — keyboard and mouse.
 
-![druk editing a TypeScript file](./screenshot.png)
+![luoicode editing a TypeScript file](./screenshot.png)
 
 ## Install
 
-druk is one self-contained executable. Nothing else to install — no Node, no Bun.
+macOS on Apple silicon. One executable, no Node or Bun needed.
 
 ```bash
-curl -fsSL https://druk.sh/install | bash
+curl -fsSL https://raw.githubusercontent.com/ducan-ne/luoicode/main/install | bash
 ```
 
-Or through a package manager:
+This puts `luoicode` and its short name `lc` in `~/.local/bin`.
 
 ```bash
-brew install letstri/tap/druk
-npm install -g druk
-bun add -g --trust druk
+luoicode upgrade           # to the latest GitHub release
+luoicode diffs [path]      # open on the uncommitted changes
+luoicode git [path]        # open on the source-control panel
 ```
 
-On Debian or Ubuntu take the `.deb` from the
-[releases page](https://github.com/letstri/druk/releases) (`sudo dpkg -i druk_*.deb`);
-on Fedora or openSUSE the `.rpm` (`sudo rpm -U druk-*.rpm`). macOS (arm64, x64),
-Linux (arm64, x64) and Windows (x64).
-
-`druk update` upgrades whichever way you installed, printing the command first.
-`druk diffs [path]` opens straight on the uncommitted changes, sidebar hidden.
-`druk git [path]` opens on the source-control panel, with no tabs restored.
-Inside Rex, `Ctrl+\` opens the file in a split that is a whole druk of its own — tabs,
-`Ctrl+P`, the palette — sharing the same buffers, so an edit in either pane is in both.
-
-<details>
-<summary>Install options</summary>
-
-The script puts the binary in `~/.druk/bin` and adds it to your `PATH`. Pin a version with
-`| bash -s -- --version 1.0.1`, or keep your shell config untouched with `--no-modify-path`.
-The npm and bun packages are a launcher that downloads that same binary on install — set
-`DRUK_DOWNLOAD_BASE` to a mirror if your network cannot reach GitHub.
-
-</details>
+Set `LUOICODE_INSTALL_DIR` to install elsewhere. Pin a version with `| bash -s -- --version 0.1.0`,
+or leave your shell config alone with `--no-modify-path`.
 
 ## Open a project
 
 ```bash
-druk                  # the current directory
-druk ./my-app         # a directory
-druk src/main.ts      # a single file
-druk src/main.ts:42:7 # …at line 42, column 7
+luoicode                  # the current directory
+luoicode ./my-app         # a directory
+luoicode src/main.ts      # a single file
+luoicode src/main.ts:42:7 # …at line 42, column 7
 ```
-
-`npx druk` and `bunx druk` work without installing anything.
 
 ## The basics
 
@@ -159,18 +139,18 @@ opens the panel: `↑↓` pages the file beside the list and opens the remark as
 its line, `r` answers one (making a thread), `Backspace` drops one.
 
 Notes live in `review.json` beside the config, keyed by project — **an agent can read and
-answer them while druk is open**, and the panel updates as it writes. Nothing goes over a
+answer them while luoicode is open**, and the panel updates as it writes. Nothing goes over a
 network: there is no forge to configure and no token to set.
 
 ## Settings
 
 `F1` → `Settings`: one row per option, `←→` steps the value, `Enter` opens a filterable
-list. Changes apply immediately and persist. Or edit `~/.config/druk/config.json`, which a
-project can override in `<project>/.druk/settings.json`.
+list. Changes apply immediately and persist. Or edit `~/.config/luoicode/config.json`, which a
+project can override in `<project>/.luoicode/settings.json`.
 
 | Setting | Default | |
 | --- | --- | --- |
-| `theme` | `"dark"` | `dark` and `light` ship with druk; ayu, catppuccin, dracula, everforest, gruvbox, kanagawa, nord, one-dark, rosé pine, solarized, tokyo night and more are one install away in the [market](#extensions) |
+| `theme` | `"dark"` | `dark` and `light` ship with luoicode; ayu, catppuccin, dracula, everforest, gruvbox, kanagawa, nord, one-dark, rosé pine, solarized, tokyo night and more are one install away in the [market](#extensions) |
 | `transparent` | `false` | leave the editor, tab strip and sidebar unpainted, for a translucent terminal |
 | `iconTheme` | `"none"` | file icons: `unicode`, or a set from the market — `nerd-icons` needs a patched font |
 | `tabSize` | `2` | 1–16 |
@@ -187,39 +167,45 @@ project can override in `<project>/.druk/settings.json`.
 | `diffView` | `"inline"` | `inline` or `split` |
 | `reviewInline` | `true` | `false` keeps review notes out of the text |
 | `extensionUpdates` | `true` | check the market at startup; `false` never contacts it |
-| `checkUpdates` | `true` | check npm for a newer druk at startup; `false` never contacts the registry, and `druk update` still works |
-| `extensionRegistry` | druk's own | point it at a fork if you keep your own market |
+| `checkUpdates` | `true` | check GitHub for a newer luoicode at startup; `false` never does, and `luoicode upgrade` still works |
+| `extensionRegistry` | luoicode's own | point it at a fork if you keep your own market |
 
-druk remembers each project's open tabs, active file and expanded folders. `Ctrl+Opt+W`
+luoicode remembers each project's open tabs, active file and expanded folders. `Ctrl+Opt+W`
 switches to another folder — every worktree of the open repositories, then every folder
-druk has been opened on.
+luoicode has been opened on.
 
 ## Languages
 
-druk highlights `.ts`, `.tsx`, `.js`, `.jsx`, `.json`, `.md`, `.rs` and shell scripts (`.sh`, `.bash`, `.zsh`, `.zshrc`, …), and opens everything
+luoicode highlights `.ts`, `.tsx`, `.js`, `.jsx`, `.json`, `.md`, `.rs` and shell scripts (`.sh`, `.bash`, `.zsh`, `.zshrc`, …), and opens everything
 else as plain text. The colours come from [`@pierre/highlights`](https://diffs.com/highlights),
 a set of fast hand-written lexers, so a multi-megabyte file colours in milliseconds.
 
 Language servers, when they are installed: **typescript-language-server** (or `tsc --lsp`
-for a TypeScript 7 project), **oxlint**, **vscode-json-language-server**,
-**bash-language-server** and **rust-analyzer**. druk offers to install the npm ones the first time a file needs them.
-A file can have several servers, and druk runs all of them, so oxlint reports beside the
+for a TypeScript 7 project; [tsrs](https://github.com/oxc-project/tsrs) instead of either whenever the project or your `PATH` has it), **oxlint**, **vscode-json-language-server**,
+**bash-language-server** and **rust-analyzer**. A release ships the JSON and Bash servers compiled; luoicode offers to install the other npm ones the first time a file needs them.
+A file can have several servers, and luoicode runs all of them, so oxlint reports beside the
 TypeScript server.
 
 ## Extensions
 
 Extensions are themes and file-icon sets. The market is a folder in this repository that
-druk reads directly, so a new theme reaches you when its pull request merges, not when
-druk next releases.
+luoicode reads directly, so a new theme reaches you when its pull request merges, not when
+luoicode next releases.
 
 `Ctrl+Shift+X` opens the extensions panel: `/` searches what you have and what the market
 offers alike, `Enter` installs (or toggles an installed one), `Backspace` uninstalls, `u`
 updates everything.
 
 An extension is a JSON manifest — installing one runs nothing. Write your own into
-`~/.config/druk/extensions/<name>.json`, or a project's `<project>/.druk/extensions/`, and
+`~/.config/luoicode/extensions/<name>.json`, or a project's `<project>/.luoicode/extensions/`, and
 press `r` in the panel. An `id` matching a theme already registered replaces it — that is
 how to repaint `dark`.
 
-[`extensions/README.md`](https://github.com/letstri/druk/tree/main/extensions) has the full
+[`extensions/README.md`](https://github.com/ducan-ne/luoicode/tree/main/extensions) has the full
 shape, and contributing one is a JSON file and a pull request.
+
+## Credits
+
+luoicode is a fork of [druk](https://github.com/letstri/druk) by
+[Valerii Strilets](https://github.com/letstri), MIT licensed. The editor is their work; this
+repository is an opinionated take on it.

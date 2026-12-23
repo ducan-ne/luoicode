@@ -334,7 +334,7 @@ export function createSettings(deps: {
     status.say(`Extension "${id}" ${off ? 'enabled' : 'disabled'}`)
   }
 
-  // An empty value means druk's own market, not "no market".
+  // An empty value means luoicode's own market, not "no market".
   const applyRegistry = (url: string) => {
     const trimmed = url.trim() || MARKET_URL
     if (!trimmed.startsWith('https://')) {
@@ -973,7 +973,7 @@ export function createSettings(deps: {
         ],
         hint: [
           'A tsserver.js, a lib folder, or a typescript package',
-          "Empty: the project's own copy, else the one druk installed",
+          "Empty: the project's own copy, else the one luoicode installed",
         ],
         title: 'TypeScript path',
       },
@@ -1051,7 +1051,7 @@ export function createSettings(deps: {
         ],
         hint: [
           'An https folder holding index.json and <id>/extension.json',
-          'Empty: druk’s own',
+          'Empty: luoicode’s own',
         ],
         title: 'Extension registry',
       },
@@ -1060,13 +1060,13 @@ export function createSettings(deps: {
       section: 'Extensions',
       value:
         view().extensionRegistry === MARKET_URL
-          ? 'druk'
+          ? 'luoicode'
           : view().extensionRegistry,
     },
     boolRow(
       'Updates',
       'checkUpdates',
-      'Check for a new druk at startup',
+      'Check for a new luoicode at startup',
       (on) => `Update check ${onOff(on)}`
     ),
   ]

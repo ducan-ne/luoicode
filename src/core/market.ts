@@ -10,7 +10,7 @@ import { errorMessage } from './errors'
 
 // A manifest URL is always `<registry><id>/extension.json`: the index carries ids, nothing fetchable.
 export const MARKET_URL =
-  'https://raw.githubusercontent.com/letstri/druk/main/extensions/'
+  'https://raw.githubusercontent.com/ducan-ne/luoicode/main/extensions/'
 
 const TIMEOUT_MS = 2500
 
@@ -37,7 +37,7 @@ export interface CachedCatalog {
 
 const CACHE_FILE = join(
   process.env.XDG_CACHE_HOME ?? join(os.homedir(), '.cache'),
-  'druk',
+  'luoicode',
   'market.json'
 )
 
@@ -186,14 +186,15 @@ export async function fetchExtension(
     return { error: `${id} is not valid JSON: ${reason}`, ok: false }
   }
   const { extension, problems } = parseManifest(raw, source)
-  // Validated before anything is written: druk never stores a manifest it would reject at load.
+  // Validated before anything is written: luoicode never stores a manifest it would reject at load.
   if (!extension || problems.length > 0) {
     return {
-      error: problems[0]?.reason ?? `${id} is not an extension druk can use`,
+      error:
+        problems[0]?.reason ?? `${id} is not an extension luoicode can use`,
       ok: false,
     }
   }
-  // The id decides the folder: one naming itself otherwise installs where druk cannot find it.
+  // The id decides the folder: one naming itself otherwise installs where luoicode cannot find it.
   if (extension.id !== id) {
     return { error: `${id} declares itself "${extension.id}"`, ok: false }
   }

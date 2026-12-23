@@ -21,11 +21,24 @@ const MANAGERS: PackageManager[] = ['npm', 'bun', 'pnpm']
 
 const MANAGER_FILE = '.manager'
 
-export const SERVER_ROOT = join(
+const DATA_ROOT = join(
   process.env.XDG_DATA_HOME ?? join(os.homedir(), '.local', 'share'),
-  'druk',
-  'lsp'
+  'luoicode'
 )
+
+export const SERVER_ROOT = join(DATA_ROOT, 'lsp')
+
+// Put there by the install script, from the release.
+const SHIPPED_ROOT = join(DATA_ROOT, 'servers')
+
+export function shippedCommand(
+  command: string[],
+  root = SHIPPED_ROOT
+): string[] | null {
+  const [executable, ...args] = command
+  const path = executable ? join(root, executable) : ''
+  return executable && existsSync(path) ? [path, ...args] : null
+}
 
 export function availablePackageManagers(root = SERVER_ROOT): PackageManager[] {
   if (!which('node')) {
@@ -65,7 +78,7 @@ function ensureManifest(root: string): void {
   const manifest = join(root, 'package.json')
   let raw = ''
   let body: Record<string, unknown> = {
-    name: 'druk-language-servers',
+    name: 'luoicode-language-servers',
     private: true,
     version: '0.0.0',
   }
@@ -185,7 +198,7 @@ export async function removeServer(
   root = SERVER_ROOT
 ): Promise<string | null> {
   if (install.kind !== 'npm') {
-    return 'druk did not install it'
+    return 'luoicode did not install it'
   }
   const manager = savedManager(root) ?? 'npm'
   // A removal prunes what the manifest does not list, exactly as an install does.

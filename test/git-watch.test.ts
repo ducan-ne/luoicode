@@ -34,8 +34,8 @@ function seeded(prefix: string) {
   return dir
 }
 
-test('staging outside druk wakes the watcher', async () => {
-  const dir = seeded('druk-watch-')
+test('staging outside luoicode wakes the watcher', async () => {
+  const dir = seeded('luoicode-watch-')
   writeFileSync(join(dir, 'a.ts'), 'beta\n')
   const w = await watched(dir)
   expect(await w.woke(() => git(dir, 'add', '.'))).toBe(true)
@@ -44,7 +44,7 @@ test('staging outside druk wakes the watcher', async () => {
 })
 
 test('a commit and a branch switch wake the watcher', async () => {
-  const dir = seeded('druk-watch-')
+  const dir = seeded('luoicode-watch-')
   const w = await watched(dir)
   writeFileSync(join(dir, 'a.ts'), 'beta\n')
   expect(await w.woke(() => git(dir, 'commit', '-qam', 'second'))).toBe(true)
@@ -55,8 +55,8 @@ test('a commit and a branch switch wake the watcher', async () => {
 })
 
 test('a linked worktree is watched through its gitdir file', async () => {
-  const dir = seeded('druk-watch-')
-  const tree = join(tempDir('druk-watch-tree-'), 'wt')
+  const dir = seeded('luoicode-watch-')
+  const tree = join(tempDir('luoicode-watch-tree-'), 'wt')
   git(dir, 'worktree', 'add', '-q', tree, '-b', 'side')
   const w = await watched(tree)
   writeFileSync(join(tree, 'a.ts'), 'gamma\n')

@@ -1,5 +1,5 @@
 // scripts/test.ts raises this when files run concurrently.
-export const SLOW = Number(process.env.DRUK_TEST_SLOW) || 1
+export const SLOW = Number(process.env.LUOICODE_TEST_SLOW) || 1
 
 // Polls instead of sleeping a guessed interval: a fixed wait long enough for a loaded machine
 // is dead time on an idle one, and one tuned on an idle machine is a flake on a loaded one.

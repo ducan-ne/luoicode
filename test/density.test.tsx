@@ -23,7 +23,7 @@ test('comfortable spaces the rows out and pads the panels', async () => {
   const frame = t.captureCharFrame()
   expect(rowOf(frame, 'c.ts') - rowOf(frame, 'b.ts')).toBe(2)
   expect(rowOf(frame, 'const a')).toBe(2)
-  expect(rowOf(frame, 'DRUK-')).toBe(2)
+  expect(rowOf(frame, 'LUOICODE-')).toBe(2)
 })
 
 test('the tree still moves one row per key when its rows are tall', async () => {

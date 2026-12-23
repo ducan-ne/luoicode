@@ -9,7 +9,7 @@ import { initRepo } from './repo'
 import { tempDir } from './temp'
 
 function repo(committed: string) {
-  const dir = tempDir('druk-git-')
+  const dir = tempDir('luoicode-git-')
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir })
   initRepo(dir)
   writeFileSync(join(dir, 'a.ts'), committed)
@@ -153,7 +153,7 @@ test('stash reverts the working tree and pop brings it back', async () => {
 
 test('push sets an upstream on a local bare remote, and fetch succeeds after', async () => {
   const dir = repo('one\n')
-  const bare = tempDir('druk-bare-')
+  const bare = tempDir('luoicode-bare-')
   execFileSync('git', ['init', '-q', '--bare', bare])
   execFileSync('git', ['remote', 'add', 'origin', bare], { cwd: dir })
 

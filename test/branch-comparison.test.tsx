@@ -17,7 +17,7 @@ import { git as run, initRepo } from './repo'
 import { tempDir } from './temp'
 
 function repo() {
-  const dir = tempDir('druk-compare-ui-')
+  const dir = tempDir('luoicode-compare-ui-')
   initRepo(dir, 'trunk')
   const git = (...args: string[]) =>
     run(dir, ...args)

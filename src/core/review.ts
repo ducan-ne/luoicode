@@ -136,14 +136,14 @@ export function saveNotes(
 
     const held = notesOf(all[rootDir])
     const byId = new Map(held.map((note) => [note.id, note]))
-    // The file's copy wins an id both sides hold: druk never changes a note after creating it.
+    // The file's copy wins an id both sides hold: luoicode never changes a note after creating it.
     const merged = seen
       ? [
           ...notes.map((note) => byId.get(note.id) ?? note),
           ...held.filter((note) => !seen.has(note.id)),
         ]
       : notes
-    // `merged`, not `notes`: druk's own list going empty may be a clear racing an external add.
+    // `merged`, not `notes`: luoicode's own list going empty may be a clear racing an external add.
     if (merged.length === 0) {
       Reflect.deleteProperty(all, rootDir)
     } else {

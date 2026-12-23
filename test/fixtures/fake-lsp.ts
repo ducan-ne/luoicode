@@ -132,16 +132,16 @@ const publish = (uri: string, text: string) => {
 const COMPLETIONS: CompletionItem[] = [
   {
     detail: '() => void',
-    insertText: 'drukAlpha()',
+    insertText: 'demoAlpha()',
     kind: 3,
-    label: 'drukAlpha',
-    labelDetails: { description: 'druk/alpha', detail: '(alpha)' },
+    label: 'demoAlpha',
+    labelDetails: { description: 'demo/alpha', detail: '(alpha)' },
   },
-  { detail: 'number', kind: 6, label: 'drukBeta' },
+  { detail: 'number', kind: 6, label: 'demoBeta' },
   {
     additionalTextEdits: [
       {
-        newText: 'import { drukImported } from "druk"\n',
+        newText: 'import { demoImported } from "demo"\n',
         range: {
           end: { character: 0, line: 0 },
           start: { character: 0, line: 0 },
@@ -150,9 +150,9 @@ const COMPLETIONS: CompletionItem[] = [
     ],
     detail: 'auto-import',
     kind: 7,
-    label: 'drukImported',
+    label: 'demoImported',
   },
-  { detail: 'resolve-import', kind: 7, label: 'drukLazy' },
+  { detail: 'resolve-import', kind: 7, label: 'demoLazy' },
 ]
 
 const LONG: CompletionItem[] = [
@@ -386,21 +386,21 @@ process.stdin.on(
     } else if (message.method === 'completionItem/resolve') {
       const item = message.params as CompletionItem
       const result =
-        item.label === 'drukAlpha'
+        item.label === 'demoAlpha'
           ? {
               ...item,
               documentation: {
                 kind: 'markdown',
                 value:
-                  'Alpha **greets** the caller.\n\n```ts\ndrukAlpha()\n```',
+                  'Alpha **greets** the caller.\n\n```ts\ndemoAlpha()\n```',
               },
             }
-          : item.label === 'drukLazy'
+          : item.label === 'demoLazy'
             ? {
                 ...item,
                 additionalTextEdits: [
                   {
-                    newText: 'import { drukLazy } from "druk"\n',
+                    newText: 'import { demoLazy } from "demo"\n',
                     range: {
                       end: { character: 0, line: 0 },
                       start: { character: 0, line: 0 },

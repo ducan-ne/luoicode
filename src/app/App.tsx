@@ -133,7 +133,7 @@ export function App(props: {
   openLine?: number | null
   // 0-based column to land on, beside `openLine`.
   openCol?: number | null
-  // `druk diffs` is the changes page with the sidebar hidden, `druk git` the panel alone.
+  // `luoicode diffs` is the changes page with the sidebar hidden, `luoicode git` the panel alone.
   mode?: LaunchMode
   initialConfig: Config
   initialProject?: Partial<Config>
@@ -818,7 +818,7 @@ export function App(props: {
         'warn'
       )
     } else if (unknownServer) {
-      say(`lspServers: druk has no server "${unknownServer}"`, 'warn')
+      say(`lspServers: luoicode has no server "${unknownServer}"`, 'warn')
     }
     if (restored.failed) {
       workspace.setNotice({ name: basename(single!), reason: restored.failed })
@@ -865,7 +865,7 @@ export function App(props: {
     })()
   })
 
-  // Deliberately not gated on `extensionUpdates`, which silences druk's own offers.
+  // Deliberately not gated on `extensionUpdates`, which silences luoicode's own offers.
   createEffect(
     on(
       () => panes.sidebar() && panes.view() === 'extensions',

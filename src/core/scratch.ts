@@ -8,7 +8,7 @@ const PREFIX = 'Untitled-'
 export const scratchDir = () =>
   join(
     process.env.XDG_STATE_HOME ?? join(os.homedir(), '.local', 'state'),
-    'druk',
+    'luoicode',
     'scratch'
   )
 

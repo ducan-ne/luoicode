@@ -150,7 +150,7 @@ const NOT_A_SCOPE = /^\s*(?:[)\]}]|\/\/|\/\*|\*|#|--|$)/u
 
 const SCOPE_SCAN = 4000
 
-// Indentation, not a grammar: the fold rule, so it holds for every language druk paints.
+// Indentation, not a grammar: the fold rule, so it holds for every language luoicode paints.
 export function enclosingScope(
   lines: readonly string[],
   at: number

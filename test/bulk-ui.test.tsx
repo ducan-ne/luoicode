@@ -7,7 +7,7 @@ import type { Harness } from './helpers'
 import { tempDir } from './temp'
 
 function project(packages: number) {
-  const dir = tempDir('druk-bulkui-')
+  const dir = tempDir('luoicode-bulkui-')
   writeFileSync(join(dir, 'a.ts'), 'const a = 1\n')
   for (let index = 0; index < packages; index += 1) {
     mkdirSync(join(dir, 'node_modules', `pkg-${index}`), { recursive: true })
@@ -32,7 +32,7 @@ describe('deleting a large folder', () => {
     expect(during).toContain('Deleting')
 
     await press(t, (input) => input.pressArrow('down'))
-    expect(t.captureCharFrame()).toContain('DRUK-')
+    expect(t.captureCharFrame()).toContain('LUOICODE-')
   }, 30_000)
 
   test('finishes, reports it, and the folder is gone', async () => {

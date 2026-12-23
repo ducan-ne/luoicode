@@ -14,7 +14,7 @@ import { git as run, initRepo } from './repo'
 import { tempDir } from './temp'
 
 function repo(initial = 'trunk') {
-  const dir = tempDir('druk-compare-')
+  const dir = tempDir('luoicode-compare-')
   initRepo(dir, initial)
   const git = (...args: string[]) =>
     run(dir, ...args)
@@ -112,7 +112,7 @@ test('comparison refuses detached HEAD without calling it an invalid branch', as
 })
 
 test('comparison distinguishes an unborn current branch', async () => {
-  const dir = tempDir('druk-compare-unborn-')
+  const dir = tempDir('luoicode-compare-unborn-')
   execFileSync('git', ['init', '-q', '-b', 'feature'], { cwd: dir })
 
   const result = await resolveComparison(dir, 'trunk')

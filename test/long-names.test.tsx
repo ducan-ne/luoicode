@@ -37,7 +37,7 @@ const rowsWith = (
     ).length
 
 function repo() {
-  const dir = tempDir('druk-long-')
+  const dir = tempDir('luoicode-long-')
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir })
   initRepo(dir)
   git('config', 'init.defaultBranch', 'main')
@@ -52,7 +52,7 @@ function repo() {
 
 test('the branch picker gives a long branch and its upstream one row each', async () => {
   const dir = repo()
-  const bare = tempDir('druk-long-bare-')
+  const bare = tempDir('luoicode-long-bare-')
   execFileSync('git', ['init', '-q', '--bare', bare])
   execFileSync('git', ['remote', 'add', 'origin', bare], { cwd: dir })
   execFileSync('git', ['switch', '-q', '-c', BRANCH], { cwd: dir })

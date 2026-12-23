@@ -230,7 +230,7 @@ export function parseManifest(
     .map((entry) => parseIconTheme(entry, fail))
     .filter((entry) => entry !== null)
   if (themes.length === 0 && icons.length === 0) {
-    fail(`"${id}" contributes nothing druk can use`)
+    fail(`"${id}" contributes nothing luoicode can use`)
   }
   return {
     extension: {

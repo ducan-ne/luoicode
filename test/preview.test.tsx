@@ -77,7 +77,7 @@ test('the page keys scroll the preview while the tree keeps the arrows', async (
   await until(t, () => frame(t).includes('const line0 = 0'))
 })
 
-test('a folder and a file druk cannot read say so rather than showing nothing', async () => {
+test('a folder and a file luoicode cannot read say so rather than showing nothing', async () => {
   const t = await launch(fixture({ ...PROJECT, 'bin.dat': 'a\0b' }))
   await press(t, (input) => input.pressArrow('down'))
   await press(t, (input) => input.pressKey(' '))

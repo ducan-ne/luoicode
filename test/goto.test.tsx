@@ -430,7 +430,7 @@ test('escape shuts the peek with the sidebar open', async () => {
     width: 100,
   })
   await openFile(t, 'a.ts')
-  await untilFrame(t, 'DRUK-')
+  await untilFrame(t, 'LUOICODE-')
 
   await runCommand(t, 'Peek calls')
   await untilFrame(t, 'Calls · beta', LSP_WAIT)

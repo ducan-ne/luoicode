@@ -53,7 +53,7 @@ const savedStyle = () =>
 
 const CURSOR_ROW = 17
 
-test('the cursor row starts on the block druk has always drawn', async () => {
+test('the cursor row starts on the block luoicode has always drawn', async () => {
   const t = await launch(fixture(PROJECT))
   await runCommand(t, 'Settings')
   await down(t, CURSOR_ROW)

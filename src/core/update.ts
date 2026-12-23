@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { dirname, join } from 'node:path'
 
-const REGISTRY = 'https://registry.npmjs.org/druk/latest'
+const LATEST = 'https://github.com/ducan-ne/luoicode/releases/latest'
 const TIMEOUT_MS = 2500
 
 export interface UpdateInfo {
@@ -10,11 +10,11 @@ export interface UpdateInfo {
 }
 
 // Defined by build.ts; absent from source, hence the typeof guard below.
-declare const __DRUK_VERSION__: string
+declare const __LUOICODE_VERSION__: string
 
 export function currentVersion(): string {
-  if (typeof __DRUK_VERSION__ === 'string') {
-    return __DRUK_VERSION__
+  if (typeof __LUOICODE_VERSION__ === 'string') {
+    return __LUOICODE_VERSION__
   }
 
   let dir = import.meta.dirname
@@ -23,7 +23,7 @@ export function currentVersion(): string {
       const pkg = JSON.parse(
         fs.readFileSync(join(dir, 'package.json'), 'utf-8')
       )
-      if (pkg?.name === 'druk' && typeof pkg.version === 'string') {
+      if (pkg?.name === 'luoicode' && typeof pkg.version === 'string') {
         return pkg.version
       }
     } catch {
@@ -51,15 +51,13 @@ export async function checkForUpdate(
   current = currentVersion()
 ): Promise<UpdateInfo | null> {
   try {
-    const res = await fetch(REGISTRY, {
-      headers: { accept: 'application/json' },
+    // The redirect names the tag, and unlike the API it is not rate limited.
+    const res = await fetch(LATEST, {
+      redirect: 'manual',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
-    if (!res.ok) {
-      return null
-    }
-    const latest = ((await res.json()) as { version?: unknown }).version
-    if (typeof latest !== 'string' || !isNewer(latest, current)) {
+    const latest = res.headers.get('location')?.split('/releases/tag/v')[1]
+    if (!latest || !isNewer(latest, current)) {
       return null
     }
     return { current, latest }
