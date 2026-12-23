@@ -3,7 +3,22 @@ import { basename, dirname } from 'node:path'
 const INSTALL_URL =
   'https://raw.githubusercontent.com/ducan-ne/luoicode/main/install'
 
-export const UPGRADE_COMMAND = `curl -fsSL ${INSTALL_URL} | bash -s -- --no-modify-path`
+const windows = process.platform === 'win32'
+
+export const UPGRADE_COMMAND = windows
+  ? `irm ${INSTALL_URL}.ps1 | iex`
+  : `curl -fsSL ${INSTALL_URL} | bash -s -- --no-modify-path`
+
+// pipefail: a failed curl must not pass as the success of the bash it feeds.
+const shell = (command: string) =>
+  windows
+    ? [
+        'powershell',
+        '-NoProfile',
+        '-Command',
+        `$ErrorActionPreference = 'Stop'; ${command}`,
+      ]
+    : ['bash', '-c', `set -o pipefail; ${command}`]
 
 const SPINNER = [...'⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏']
 
@@ -43,14 +58,13 @@ export async function runUpgrade(
   const live = process.stdout.isTTY === true
   // Replace the binary that is running, wherever it was put; from source, the default.
   const env = { ...process.env }
-  if (basename(execPath) !== 'bun') {
+  if (!/^bun(?:\.exe)?$/u.test(basename(execPath))) {
     env.LUOICODE_INSTALL_DIR = dirname(execPath)
   }
 
   write(`$ ${command}\n${live ? '' : '\n'}`)
   try {
-    // pipefail: a failed curl must not pass as the success of the bash it feeds.
-    const child = Bun.spawn(['bash', '-c', `set -o pipefail; ${command}`], {
+    const child = Bun.spawn(shell(command), {
       env,
       stderr: live ? 'pipe' : 'inherit',
       stdout: live ? 'pipe' : 'inherit',

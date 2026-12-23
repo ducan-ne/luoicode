@@ -7,10 +7,17 @@ language servers — keyboard and mouse.
 
 ## Install
 
-macOS on Apple silicon. One executable, no Node or Bun needed.
+macOS (Apple silicon, Intel), Linux (x64, arm64; glibc) and Windows (x64). One executable,
+no Node or Bun needed.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/ducan-ne/luoicode/main/install | bash
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/ducan-ne/luoicode/main/install.ps1 | iex
 ```
 
 This puts `luoicode` and its short name `lc` in `~/.local/bin`.
@@ -160,7 +167,7 @@ Formatting on save is on, running `oxfmt` over TypeScript, JavaScript, JSON, CSS
 | --- | --- | --- |
 | `theme` | `"light"` | `dark` and `light` ship with luoicode; ayu, catppuccin, dracula, everforest, gruvbox, kanagawa, nord, one-dark, rosé pine, solarized, tokyo night and more are one install away in the [market](#extensions) |
 | `transparent` | `true` | leave the editor, tab strip and sidebar unpainted, for a translucent terminal |
-| `iconTheme` | `"nerd"` | file icons: `nerd` (needs a patched Nerd Font), `unicode`, `none`, or a set from the market |
+| `iconTheme` | `"nerd"` with a Nerd Font, else `"none"` | file icons: `nerd` (needs a patched Nerd Font), `unicode`, `none`, or a set from the market |
 | `tabSize` | `2` | 1–16 |
 | `cursorStyle` | `"line"` | `block`, `line` or `underline` (vim mode overrides it) |
 | `wrap` | `true` | `false` keeps each line on one row |

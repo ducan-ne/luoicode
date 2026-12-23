@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import { join } from 'node:path'
 
-import { isIconThemeName } from '../icons'
+import { isIconThemeName, NO_ICONS } from '../icons'
+import { hasNerdFont } from '../icons/nerdFont'
 import { isThemeName } from '../themes'
 import type { ThemeName } from '../themes'
 import { writeAtomic } from './fs'
@@ -111,6 +112,9 @@ export interface Config {
   extensionRegistry: string
 }
 
+// Glyphs a font lacks draw as boxes, so the icons are on only where there is one to draw them.
+const DEFAULT_ICONS = hasNerdFont() ? 'nerd' : NO_ICONS
+
 export const DEFAULTS: Config = {
   autoSave: 'onFocusChange',
   autoSaveDelay: 1000,
@@ -127,9 +131,9 @@ export const DEFAULTS: Config = {
   formatters: { 'ts,tsx,md,json,css,js': ['oxfmt', '--write'] },
   gitPanelView: 'tree',
   gitScanDepth: DEFAULT_SCAN_DEPTH,
-  iconTheme: 'nerd',
-  iconThemeDark: 'nerd',
-  iconThemeLight: 'nerd',
+  iconTheme: DEFAULT_ICONS,
+  iconThemeDark: DEFAULT_ICONS,
+  iconThemeLight: DEFAULT_ICONS,
   iconThemeSync: false,
   keybindings: {},
   lsp: true,

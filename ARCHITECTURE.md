@@ -17,7 +17,7 @@ extensions/             the market: one folder per extension, served raw from ma
   <id>/extension.json   themes and icon themes, as data
 install              curl | bash installer, served raw from main
 scripts/
-  release.ts         builds, archives and publishes a GitHub release
+  package.ts         builds and archives this platform for a release
   app/
     Root.tsx         the workspace host: <App/> on the open folder, remounted on
                      another one — every controller is built from `rootDir` once,

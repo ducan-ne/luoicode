@@ -36,8 +36,12 @@ export function shippedCommand(
   root = SHIPPED_ROOT
 ): string[] | null {
   const [executable, ...args] = command
-  const path = executable ? join(root, executable) : ''
-  return executable && existsSync(path) ? [path, ...args] : null
+  if (!executable) {
+    return null
+  }
+  const suffix = process.platform === 'win32' ? '.exe' : ''
+  const path = join(root, `${executable}${suffix}`)
+  return existsSync(path) ? [path, ...args] : null
 }
 
 export function availablePackageManagers(root = SERVER_ROOT): PackageManager[] {

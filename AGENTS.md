@@ -1006,9 +1006,9 @@ bun run start            # run from source, opens the current directory
 bun run start ./some/dir # run from source against a directory
 bun run build            # compile a binary for this machine into dist/<target>/
 ./dist/*/luoicode .          # run what you just built 
-bun run build linux-x64  # …or for a named target, if its native package is installed
 bun run install:local    # build, then install luoicode and lc into $LUOICODE_INSTALL_DIR (~/.local/bin)
-bun run release          # build and archive into dist/release/ (--publish to ship it)
+bun run package          # build and archive this platform into dist/release/
+bun run release          # start the release workflow
 bun run extensions          # regenerate extensions/index.json — the market's catalog
 bun run test             # unit + UI, one file per process, half the cores at a time (~2 min)
 bun test test/foo.tsx    # a single file, where the flag buys nothing
@@ -1021,7 +1021,7 @@ done on three of the four. A single test file (`bun test test/foo.tsx`) while it
 fine — `bun run check` is still what says the change is finished.
 
 **Always ship to local after changes.** After verifying changes with `bun run check`, always run
-`bun run install:local` (macOS arm64). This compiles the binary and
+`bun run install:local` . This compiles the binary and
 installs it into `$LUOICODE_INSTALL_DIR` (`~/.local/bin/luoicode`) so the local host environment is
 immediately up to date.
 
@@ -1047,11 +1047,12 @@ for a unit test, `until()` where there is a harness) rather than sleeping.
 
 ## Shipping
 
-`bun run build` produces one AOT executable. A release is made by hand, from a Mac, for
-`darwin-arm64` only: bump `version` in `package.json`, commit, then
-`bun run release --publish`. It builds, archives the binary with its licences and a
-SHA-256, and creates the `v<version>` GitHub release. `install` downloads from there, and
-`luoicode upgrade` reruns `install`. Three things about the build are easy to break:
+`bun run build` produces one AOT executable for the machine it runs on; AOT cannot
+cross-compile. To release, bump `version` in `package.json`, push, then `bun run release`.
+That starts `.github/workflows/release.yml`, which runs `bun run package` on one runner per
+platform, publishes the `v<version>` GitHub release, and installs it back on each. `install`
+(`install.ps1` on Windows) downloads from there, and `luoicode upgrade` reruns it. Three
+things about the build are easy to break:
 
 - **Assets must be static `with { type: 'file' }` imports.** Bun embeds only what it can
   see at build time, so a computed specifier or an `import.meta.resolve` call leaves the

@@ -1,7 +1,7 @@
 {
   "name": "luoicode",
   "displayName": "luoicode",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "An opinionated terminal code editor with language servers, git and review built in.",
   "keywords": [
@@ -30,8 +30,8 @@
     "start": "bun run src/index.tsx",
     "dev": "bun run --watch src/index.tsx",
     "build": "bun build.ts",
-    "install:local": "bun build.ts && bash install --binary ./dist/darwin-arm64/luoicode",
-    "release": "bun scripts/release.ts",
+    "install:local": "bun build.ts && bash install --binary \"$(ls -d dist/*-*)/luoicode\"",
+    "release": "gh workflow run release.yml --repo ducan-ne/luoicode",
     "extensions": "bun scripts/extensions.ts",
     "check-types": "bun check",
     "lint": "oxlint",
@@ -40,7 +40,8 @@
     "format:check": "oxfmt --check",
     "check": "bun run check-types && bun run lint && bun run format:check && bun run test",
     "test": "bun scripts/test.ts",
-    "test:watch": "bun test --watch"
+    "test:watch": "bun test --watch",
+    "package": "bun scripts/package.ts"
   },
   "dependencies": {
     "@opentui/core": "^0.8.0",

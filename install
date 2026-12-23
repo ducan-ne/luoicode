@@ -70,11 +70,29 @@ if [ -n "$binary_path" ]; then
     [ -f "$binary_path" ] || fail "no binary at ${binary_path}"
     specific_version="local"
 else
-    # hw.optional.arm64, not `uname -m`: a shell under Rosetta reports x86_64.
-    if [ "$(uname -s)" != "Darwin" ] || [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" != "1" ]; then
-        fail "releases are built for macOS on Apple silicon only"
-    fi
-    filename="$APP-darwin-arm64.tar.gz"
+    case "$(uname -s)" in
+        Darwin)
+            # hw.optional.arm64, not `uname -m`: a shell under Rosetta reports x86_64.
+            if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = "1" ]; then
+                target="darwin-arm64"
+            else
+                target="darwin-x64"
+            fi ;;
+        Linux)
+            case "$(uname -m)" in
+                aarch64|arm64) target="linux-arm64" ;;
+                x86_64|amd64) target="linux-x64" ;;
+                *) fail "unsupported architecture: $(uname -m)" ;;
+            esac
+            if ldd --version 2>&1 | grep -qi musl; then
+                fail "releases are built for glibc; musl systems are not supported"
+            fi
+            if [ "$target" = "linux-x64" ] && ! grep -qw avx2 /proc/cpuinfo; then
+                fail "this CPU lacks AVX2, which the releases require"
+            fi ;;
+        *) fail "unsupported OS: $(uname -s). On Windows, run: irm $INSTALL_URL.ps1 | iex" ;;
+    esac
+    filename="$APP-$target.tar.gz"
 
     specific_version="$requested_version"
     if [ -z "$specific_version" ]; then
@@ -100,7 +118,9 @@ else
         curl -fsSL --retry 3 --retry-delay 1 -o "$tmp_dir/$file" "$base/$file" \
             || fail "failed to download $base/$file"
     done
-    (cd "$tmp_dir" && shasum -a 256 -c "$filename.sha256" >/dev/null) \
+    sha256_check="sha256sum"
+    command -v sha256sum >/dev/null 2>&1 || sha256_check="shasum -a 256"
+    (cd "$tmp_dir" && $sha256_check -c "$filename.sha256" >/dev/null) \
         || fail "checksum mismatch for $filename"
     tar -xzf "$tmp_dir/$filename" -C "$tmp_dir"
     binary_path="$tmp_dir/$APP"

@@ -239,10 +239,11 @@ const fake = (name: string) => {
 describe('installed servers', () => {
   test('a shipped server answers for its command, and only for one it carries', () => {
     const root = tempDir('luoicode-shipped-')
-    writeFileSync(join(root, 'vscode-json-language-server'), '')
+    const name = `vscode-json-language-server${process.platform === 'win32' ? '.exe' : ''}`
+    writeFileSync(join(root, name), '')
     expect(
       shippedCommand(['vscode-json-language-server', '--stdio'], root)
-    ).toEqual([join(root, 'vscode-json-language-server'), '--stdio'])
+    ).toEqual([join(root, name), '--stdio'])
     expect(shippedCommand(['rust-analyzer'], root)).toBeNull()
   })
 
