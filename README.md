@@ -24,20 +24,11 @@ luoicode git [path]        # open on the source-control panel
 Set `LUOICODE_INSTALL_DIR` to install elsewhere. Pin a version with `| bash -s -- --version 0.1.0`,
 or leave your shell config alone with `--no-modify-path`.
 
-## Light on memory
+## Light
 
-luoicode is compiled ahead of time to machine code (`bun build --compile --aot`), so there is
-no JavaScript JIT to warm up or to hold in memory. The same source, built with and without it:
+**25 MB** of memory with a file open, and code on screen in **83 ms**.
 
-| | without AOT | **luoicode (AOT)** | |
-| --- | --- | --- | --- |
-| Memory, one file open | 54 MB | **25 MB** | 54% less |
-| First frame with code on screen | 188 ms | **83 ms** | 2.3× faster |
-| Binary size | 155 MB | **104 MB** | 33% smaller |
-
-<sub>v0.1.0 on an M1 Pro, macOS 27, Bun 1.5.0. Medians of 20 launches opening one TypeScript
-file, language servers off. Memory is the physical footprint 4 s after launch. Language
-servers are separate processes and come on top.</sub>
+<sub>M1 Pro, one TypeScript file, language servers off.</sub>
 
 ## Open a project
 
