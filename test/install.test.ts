@@ -61,8 +61,13 @@ const asRoot = process.getuid?.() === 0
 describe('install --binary', () => {
   test('replaces the executable while it is the running process', async () => {
     const { bin, next } = setup()
-    cpSync(Bun.which('sleep')!, join(bin, 'luoicode'))
-    const running = Bun.spawn([join(bin, 'luoicode'), '30'])
+    // A real binary that runs under any name; Ubuntu's `sleep` is a multicall one that does not.
+    cpSync(process.execPath, join(bin, 'luoicode'))
+    const running = Bun.spawn([
+      join(bin, 'luoicode'),
+      '-e',
+      'setTimeout(() => {}, 30_000)',
+    ])
     try {
       const result = await runInstall(bin, next)
       expect(result.exitCode).toBe(0)
